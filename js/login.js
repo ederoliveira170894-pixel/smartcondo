@@ -14,7 +14,8 @@ formulario.addEventListener("submit", async (evento) => {
 
     evento.preventDefault();
 
-    const email = document.getElementById("email").value.trim();
+    // Celular costuma pôr a 1ª letra maiúscula: e-mail sempre minúsculo
+    const email = document.getElementById("email").value.trim().toLowerCase();
     const senha = document.getElementById("senha").value;
 
     botao.disabled = true;
@@ -28,7 +29,19 @@ formulario.addEventListener("submit", async (evento) => {
         });
 
         if (error) {
-            mostrarMensagem("E-mail ou senha inválidos.", "erro");
+
+            console.error("Erro no login:", error.code, error.message);
+
+            if (error.status === 429 || error.code === "over_request_rate_limit") {
+                mostrarMensagem("Muitas tentativas. Aguarde alguns minutos e tente de novo.", "erro");
+            } else if (error.code === "email_not_confirmed") {
+                mostrarMensagem("Este e-mail ainda não foi confirmado.", "erro");
+            } else if (error.code === "invalid_credentials" || error.status === 400) {
+                mostrarMensagem("E-mail ou senha inválidos. Toque no olho para conferir a senha.", "erro");
+            } else {
+                mostrarMensagem("Não foi possível entrar agora. Verifique a internet e tente de novo.", "erro");
+            }
+
             return;
         }
 
