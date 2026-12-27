@@ -1,0 +1,262 @@
+
+/* ==================================
+   SMARTCONDO - TELA DE LOGIN
+   Desenvolvido pela Versátil Sistemas
+================================== */
+
+/* Configurações gerais */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --cor-primaria: #163b5c;
+    --cor-secundaria: #2563eb;
+    --cor-fundo: #e8edf3;
+    --cor-branca: #ffffff;
+    --cor-texto: #17283e;
+    --cor-cinza: #64748b;
+    --cor-borda: #cbd5e1;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background-color: var(--cor-fundo);
+    color: var(--cor-texto);
+}
+
+/* Centralização da tela */
+
+.login-container {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+/* Cartão de login */
+
+.login-card {
+    background-color: var(--cor-branca);
+    width: 100%;
+    max-width: 420px;
+    padding: 36px;
+    border-radius: 16px;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.08);
+}
+
+/* Cabeçalho */
+
+.login-header {
+    text-align: center;
+    margin-bottom: 28px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--cor-borda);
+}
+
+.login-header h1 {
+    font-size: 32px;
+    color: var(--cor-primaria);
+    margin-bottom: 8px;
+}
+
+.login-header p {
+    font-size: 14px;
+    color: var(--cor-cinza);
+}
+
+.login-card h2 {
+    font-size: 24px;
+    margin-bottom: 8px;
+}
+
+.login-card > p {
+    font-size: 14px;
+    color: var(--cor-cinza);
+    margin-bottom: 24px;
+}
+
+/* Formulário */
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 14px;
+    font-size: 15px;
+    border: 1px solid var(--cor-borda);
+    border-radius: 8px;
+    outline: none;
+    transition: 0.2s;
+}
+
+.form-group input:focus {
+    border-color: var(--cor-secundaria);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* Campo de senha com botão "olho" */
+
+.campo-senha {
+    position: relative;
+}
+
+.campo-senha input {
+    padding-right: 52px;
+}
+
+/* Esconde o olho nativo do Edge para não aparecer dois */
+.campo-senha input::-ms-reveal {
+    display: none;
+}
+
+.btn-olho {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    background: none;
+    border: none;
+    border-radius: 6px;
+    color: var(--cor-cinza);
+    cursor: pointer;
+}
+
+.btn-olho:hover {
+    color: var(--cor-primaria);
+}
+
+.btn-olho:focus-visible {
+    outline: 2px solid var(--cor-secundaria);
+}
+
+.btn-olho svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.btn-olho[aria-pressed="true"] .olho-aberto,
+.btn-olho[aria-pressed="false"] .olho-fechado {
+    display: none;
+}
+
+/* Botão de login */
+
+#btn-login {
+    width: 100%;
+    padding: 14px;
+    background-color: var(--cor-primaria);
+    color: var(--cor-branca);
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+#btn-login:hover {
+    background-color: #0f2942;
+}
+
+#btn-login:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Recuperação de senha */
+
+#recuperar-senha {
+    display: block;
+    margin: 18px auto;
+    background: none;
+    border: none;
+    color: var(--cor-secundaria);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+#recuperar-senha:hover {
+    text-decoration: underline;
+}
+
+/* Mensagens do sistema */
+
+#mensagem {
+    font-size: 14px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.mensagem-erro {
+    color: #dc2626;
+}
+
+.mensagem-sucesso {
+    color: #16a34a;
+}
+
+#voltar-login {
+    display: block;
+    margin-top: 18px;
+    text-align: center;
+    color: var(--cor-secundaria);
+    font-size: 14px;
+}
+
+#voltar-login[hidden] {
+    display: none;
+}
+
+/* Rodapé */
+
+.login-footer {
+    border-top: 1px solid var(--cor-borda);
+    padding-top: 20px;
+    margin-top: 24px;
+    text-align: center;
+}
+
+.login-footer p {
+    font-size: 12px;
+    color: var(--cor-cinza);
+    line-height: 1.8;
+}
+
+/* Responsividade para celulares */
+
+@media (max-width: 480px) {
+    .login-container {
+        padding: 16px;
+    }
+
+    .login-card {
+        padding: 24px;
+    }
+
+    .login-header h1 {
+        font-size: 28px;
+    }
+}

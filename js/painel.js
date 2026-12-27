@@ -1,0 +1,343 @@
+
+import { supabase } from "../services/supabase.js";
+
+import {
+    verificarSessao,
+    encerrarSessao
+} from "./sessao.js";
+
+import {
+    iniciarManutencoes
+} from "../modules/manutencoes.js";
+
+import {
+    iniciarVistorias
+} from "../modules/vistorias.js";
+
+// ========================================
+// SMARTCONDO - VERSÁTIL SISTEMAS
+// CONTROLE DO PAINEL PRINCIPAL
+// ========================================
+
+let conteudoOriginal = "";
+let requisicaoAtual = 0;
+let vinculoAtual = null;
+
+// INICIALIZAÇÃO DO PAINEL
+
+async function iniciarPainel() {
+
+    const usuario = await verificarSessao();
+
+    if (!usuario) return;
+
+    // Verificar autorização do usuário
+
+    const { data: vinculos, error } = await supabase
+        .from("membros")
+        .select("perfil, condominio_id, condominios!inner(nome)")
+        .eq("user_id", usuario.id)
+        .eq("ativo", true);
+
+    if (error || !vinculos || vinculos.length === 0) {
+
+        alert("Usuário sem permissão de acesso.");
+
+        await encerrarSessao();
+
+        return;
+    }
+
+    // Selecionar condomínio autorizado
+
+    if (vinculos.length > 1) {
+
+        alert(
+            "Este usuário possui mais de um condomínio. " +
+            "A seleção de condomínio ainda será implementada."
+        );
+
+        await encerrarSessao();
+
+        return;
+    }
+
+    vinculoAtual = vinculos[0];
+
+    // Identificar usuário conectado
+
+    document.getElementById("usuario-logado").textContent =
+        `Usuário: ${usuario.email}`;
+
+    // Identificar condomínio
+
+    const subtitulo = document.querySelector(".topbar > div > p");
+
+    if (subtitulo) {
+
+        subtitulo.textContent =
+            vinculoAtual.condominios.nome;
+    }
+
+    // Armazenar conteúdo da visão geral
+
+    conteudoOriginal =
+        document.querySelector(".conteudo").innerHTML;
+
+    // Configurar navegação
+
+    configurarMenu();
+
+    // Configurar botão de saída
+
+    document.getElementById("btn-sair")
+        .addEventListener("click", encerrarSessao);
+
+    // Liberar painel
+
+    document.getElementById("painel").hidden = false;
+}
+
+// CONFIGURAÇÃO DO MENU
+
+function configurarMenu() {
+
+    document.getElementById("menu-inicio")
+        .addEventListener("click", abrirInicio);
+
+    const menuManutencoes =
+        document.getElementById("menu-manutencoes");
+
+    const perfisAutorizados = [
+        "administrador",
+        "zelador",
+        "administracao",
+        "limpeza"
+    ];
+
+    const autorizado = perfisAutorizados.includes(
+        vinculoAtual.perfil
+    );
+
+    menuManutencoes.disabled = !autorizado;
+
+    if (autorizado) {
+
+        menuManutencoes.addEventListener(
+            "click",
+            abrirManutencoes
+        );
+    }
+
+    // Vistorias: mesmos perfis de Manutenções nesta etapa
+
+    const menuVistorias =
+        document.getElementById("menu-vistorias");
+
+    menuVistorias.disabled = !autorizado;
+
+    if (autorizado) {
+
+        menuVistorias.addEventListener(
+            "click",
+            abrirVistorias
+        );
+    }
+}
+
+// DESTACAR MENU SELECIONADO
+
+function ativarMenu(id) {
+
+    document.querySelectorAll(".menu-item")
+        .forEach(botao => {
+
+            botao.classList.remove("ativo");
+        });
+
+    document.getElementById(id)
+        .classList.add("ativo");
+}
+
+// ABRIR VISÃO GERAL
+
+function abrirInicio() {
+
+    requisicaoAtual++;
+
+    document.querySelector(".conteudo").innerHTML =
+        conteudoOriginal;
+
+    ativarMenu("menu-inicio");
+}
+
+// ABRIR MÓDULO DE MANUTENÇÕES
+
+async function abrirManutencoes() {
+
+    if (!vinculoAtual) return;
+
+    const perfisAutorizados = [
+        "administrador",
+        "zelador",
+        "administracao",
+        "limpeza"
+    ];
+
+    if (!perfisAutorizados.includes(vinculoAtual.perfil)) {
+
+        alert("Você não possui permissão de acesso.");
+
+        return;
+    }
+
+    const requisicao = ++requisicaoAtual;
+
+    const conteudo = document.querySelector(".conteudo");
+
+    ativarMenu("menu-manutencoes");
+
+    conteudo.innerHTML = `
+        <div class="card">
+            <p>Carregando manutenções...</p>
+        </div>
+    `;
+
+    try {
+
+        const resposta = await fetch(
+            "./manutencoes.html"
+        );
+
+        if (!resposta.ok) {
+
+            throw new Error(
+                `Erro HTTP: ${resposta.status}`
+            );
+        }
+
+        const html = await resposta.text();
+
+        if (requisicao !== requisicaoAtual) return;
+
+        if (document.getElementById("painel").hidden) return;
+
+        conteudo.innerHTML = html;
+
+        // Inicializar funções do módulo
+
+        await iniciarManutencoes(vinculoAtual);
+
+    } catch (error) {
+
+        if (requisicao !== requisicaoAtual) return;
+
+        console.error(
+            "Erro ao carregar manutenções:",
+            error
+        );
+
+        conteudo.innerHTML = `
+            <div class="card">
+
+                <h2>Erro ao carregar manutenções</h2>
+
+                <p>
+                    Não foi possível abrir o módulo.
+                    Verifique os arquivos do sistema.
+                </p>
+
+            </div>
+        `;
+    }
+}
+
+// ABRIR MÓDULO DE VISTORIAS
+
+async function abrirVistorias() {
+
+    if (!vinculoAtual) return;
+
+    const requisicao = ++requisicaoAtual;
+
+    const conteudo = document.querySelector(".conteudo");
+
+    ativarMenu("menu-vistorias");
+
+    conteudo.innerHTML = `
+        <div class="card">
+            <p>Carregando vistorias...</p>
+        </div>
+    `;
+
+    try {
+
+        const resposta = await fetch("./vistorias.html");
+
+        if (!resposta.ok) {
+
+            throw new Error(
+                `Erro HTTP: ${resposta.status}`
+            );
+        }
+
+        const html = await resposta.text();
+
+        if (requisicao !== requisicaoAtual) return;
+
+        if (document.getElementById("painel").hidden) return;
+
+        conteudo.innerHTML = html;
+
+        await iniciarVistorias(vinculoAtual);
+
+    } catch (error) {
+
+        if (requisicao !== requisicaoAtual) return;
+
+        console.error("Erro ao carregar vistorias:", error);
+
+        conteudo.innerHTML = `
+            <div class="card">
+
+                <h2>Erro ao carregar vistorias</h2>
+
+                <p>
+                    Não foi possível abrir o módulo.
+                    Verifique os arquivos do sistema.
+                </p>
+
+            </div>
+        `;
+    }
+}
+
+// MONITORAMENTO DA SESSÃO
+
+supabase.auth.onAuthStateChange((evento) => {
+
+    if (evento === "SIGNED_OUT") {
+
+        requisicaoAtual++;
+
+        vinculoAtual = null;
+
+        conteudoOriginal = "";
+
+        document.getElementById("painel").hidden = true;
+
+        document.querySelector(".conteudo")
+            .replaceChildren();
+
+        window.location.replace("../index.html");
+    }
+});
+
+// EXECUTAR INICIALIZAÇÃO
+
+iniciarPainel().catch(error => {
+
+    console.error("Erro ao iniciar painel:", error);
+
+    alert("Não foi possível iniciar o SmartCondo.");
+});

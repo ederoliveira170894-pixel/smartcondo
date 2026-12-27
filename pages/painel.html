@@ -1,0 +1,238 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+    <title>SmartCondo - Painel de Gestão</title>
+
+    <link rel="stylesheet" href="../css/painel.css">
+    <link rel="stylesheet" href="../css/vistorias.css">
+</head>
+
+<body>
+
+    <main id="painel" hidden>
+
+        <div class="app-container">
+
+            <!-- MENU LATERAL -->
+
+            <aside class="sidebar">
+
+                <div class="logo">
+                    <span class="logo-icon">▥</span>
+
+                    <div>
+                        <h2>SmartCondo</h2>
+                        <small>Gestão Condominial</small>
+                    </div>
+                </div>
+
+                <p class="menu-titulo">MENU PRINCIPAL</p>
+
+                <nav class="menu">
+
+                    <button class="menu-item ativo" id="menu-inicio">
+                        Visão geral
+                    </button>
+
+                    <button class="menu-item" id="menu-manutencoes">
+                        Manutenções
+                    </button>
+
+                    <button class="menu-item" disabled>
+                        Ocorrências
+                    </button>
+
+                    <button class="menu-item" id="menu-vistorias" disabled>
+                        Vistorias
+                    </button>
+
+                    <button class="menu-item" disabled>
+                        Empresas terceirizadas
+                    </button>
+
+                    <button class="menu-item" disabled>
+                        Limpeza
+                    </button>
+
+                    <button class="menu-item" disabled>
+                        Equipe
+                    </button>
+
+                    <button class="menu-item" disabled>
+                        Relatórios
+                    </button>
+
+                    <button class="menu-item" disabled>
+                        Configurações
+                    </button>
+
+                </nav>
+
+                <div class="sidebar-footer">
+
+                    <button id="btn-sair" class="btn-sair">
+                        Sair do sistema
+                    </button>
+
+                    <small>Desenvolvido pela</small>
+                    <strong>Versátil Sistemas</strong>
+
+                </div>
+
+            </aside>
+
+            <!-- CONTEÚDO PRINCIPAL -->
+
+            <section class="conteudo">
+
+                <header class="topbar">
+
+                    <div>
+                        <h1>Painel de gestão</h1>
+                        <p>Gestão condominial inteligente</p>
+                    </div>
+
+                    <div class="usuario">
+
+                        <div class="avatar">U</div>
+
+                        <p id="usuario-logado"></p>
+
+                    </div>
+
+                </header>
+
+                <!-- BANNER -->
+
+                <section class="banner">
+
+                    <div>
+                        <span>SMARTCONDO</span>
+
+                        <h2>Bem-vindo ao seu painel!</h2>
+
+                        <p>
+                            Gerencie manutenções, ocorrências,
+                            equipes e serviços em um só lugar.
+                        </p>
+                    </div>
+
+                    <svg class="predios"
+                        viewBox="0 0 180 140"
+                        fill="none"
+                        aria-hidden="true">
+
+                        <g stroke="currentColor"
+                            stroke-width="3"
+                            stroke-linejoin="round">
+
+                            <path d="M10 130H170"/>
+                            <path d="M20 130V55H65V130"/>
+                            <path d="M65 130V15H120V130"/>
+                            <path d="M120 130V75H160V130"/>
+
+                            <path d="M80 30H90M100 30H110
+                            M80 50H90M100 50H110
+                            M80 70H90M100 70H110
+                            M80 90H90M100 90H110
+                            M32 70H50M32 90H50
+                            M132 90H148M132 110H148"/>
+
+                        </g>
+
+                    </svg>
+
+                </section>
+
+                <!-- INDICADORES -->
+
+                <div class="titulo-secao">
+                    <h2>Visão geral</h2>
+                    <small>Aguardando integração dos dados</small>
+                </div>
+
+                <section class="indicadores">
+
+                    <article class="indicador amarelo">
+                        <p>Manutenções pendentes</p>
+                        <h2>—</h2>
+                        <small>Aguardando atendimento</small>
+                    </article>
+
+                    <article class="indicador azul">
+                        <p>Serviços em andamento</p>
+                        <h2>—</h2>
+                        <small>Em execução</small>
+                    </article>
+
+                    <article class="indicador verde">
+                        <p>Serviços concluídos</p>
+                        <h2>—</h2>
+                        <small>Finalizados</small>
+                    </article>
+
+                    <article class="indicador vermelho">
+                        <p>Ocorrências abertas</p>
+                        <h2>—</h2>
+                        <small>Necessitam de atenção</small>
+                    </article>
+
+                </section>
+
+                <!-- ATIVIDADES -->
+
+                <section class="painel-inferior">
+
+                    <article class="card">
+
+                        <h2>Atividades recentes</h2>
+
+                        <div class="estado-vazio">
+                            <span>▤</span>
+                            <h3>Nenhuma atividade carregada</h3>
+                            <p>
+                                Os registros aparecerão aqui
+                                após a integração do módulo.
+                            </p>
+                        </div>
+
+                    </article>
+
+                    <article class="card">
+
+                        <h2>Manutenções prioritárias</h2>
+
+                        <div class="estado-vazio">
+                            <span>⚙</span>
+                            <h3>Aguardando integração</h3>
+                            <p>
+                                As pendências do condomínio
+                                serão exibidas aqui.
+                            </p>
+                        </div>
+
+                    </article>
+
+                </section>
+
+                <footer class="rodape">
+                    SmartCondo © 2026 |
+                    Versátil Sistemas
+                </footer>
+
+            </section>
+
+        </div>
+
+    </main>
+
+    <script type="module" src="../js/painel.js"></script>
+
+</body>
+</html>

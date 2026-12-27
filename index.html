@@ -1,0 +1,88 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartCondo - Login</title>
+
+    <link rel="stylesheet" href="css/login.css">
+</head>
+<body>
+
+    <main class="login-container">
+
+        <section class="login-card">
+
+            <header class="login-header">
+                <h1>SmartCondo</h1>
+                <p>Sistema de Gestão Condominial</p>
+            </header>
+
+            <h2>Bem-vindo!</h2>
+            <p>Acesse sua conta para continuar.</p>
+
+            <form id="login-form">
+
+                <div class="form-group">
+                    <label for="email">E-mail</label>
+                    <input
+                        type="email"
+                        id="email"
+                        placeholder="Digite seu e-mail"
+                        autocomplete="username"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="senha">Senha</label>
+                    <div class="campo-senha">
+                        <input
+                            type="password"
+                            id="senha"
+                            placeholder="Digite sua senha"
+                            autocomplete="current-password"
+                            required
+                        >
+                        <button type="button" class="btn-olho" data-alvo="senha"
+                            aria-label="Mostrar senha" aria-pressed="false">
+                            <svg class="olho-aberto" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                            <svg class="olho-fechado" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.6 3.6M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>
+                                <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>
+                                <path d="M3 3l18 18"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" id="btn-login">
+                    Entrar
+                </button>
+
+                <button type="button" id="recuperar-senha">
+                    Esqueci minha senha
+                </button>
+
+                <p id="mensagem" role="status"></p>
+
+            </form>
+
+            <footer class="login-footer">
+                <p>Desenvolvido pela Versátil Sistemas</p>
+                <p>SmartCondo © 2026</p>
+            </footer>
+
+        </section>
+
+    </main>
+
+    <script src="js/mostrar-senha.js" defer></script>
+    <script type="module" src="js/login.js"></script>
+
+</body>
+</html>

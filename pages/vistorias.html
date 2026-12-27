@@ -1,0 +1,225 @@
+
+<section id="modulo-vistorias">
+
+    <!-- CABEÇALHO -->
+
+    <header class="vistorias-header">
+
+        <div>
+            <h1>Vistorias</h1>
+            <p>Rondas do plantão, entrega de espaços e histórico</p>
+        </div>
+
+        <span id="status-conexao"
+            class="status-conexao"
+            role="status"
+            aria-live="polite">
+            Verificando conexão...
+        </span>
+
+    </header>
+
+    <!-- INDICADORES -->
+    <!-- "—" = ainda sem dados: os valores virão do Supabase na próxima etapa -->
+
+    <section class="vistorias-indicadores">
+
+        <article class="indicador verde">
+            <p>Vistorias realizadas hoje</p>
+            <h2 id="ind-vistorias-hoje">—</h2>
+        </article>
+
+        <article class="indicador amarelo">
+            <p>Vistorias pendentes</p>
+            <h2 id="ind-vistorias-pendentes">—</h2>
+        </article>
+
+        <article class="indicador laranja">
+            <p>Irregularidades identificadas</p>
+            <h2 id="ind-irregularidades">—</h2>
+        </article>
+
+        <article class="indicador vermelho">
+            <p>Irregularidades urgentes</p>
+            <h2 id="ind-irregularidades-urgentes">—</h2>
+        </article>
+
+        <article class="indicador azul">
+            <p>Espaços em utilização</p>
+            <h2 id="ind-espacos-uso">—</h2>
+        </article>
+
+        <article class="indicador roxo">
+            <p>Aguardando sincronização</p>
+            <h2 id="ind-sincronizacao">—</h2>
+        </article>
+
+    </section>
+
+    <!-- NAVEGAÇÃO ENTRE SEÇÕES -->
+
+    <nav class="vistorias-abas"
+        role="tablist"
+        aria-label="Seções de vistorias">
+
+        <button type="button" role="tab"
+            id="aba-btn-rotina"
+            aria-controls="aba-rotina"
+            aria-selected="true">
+            Vistorias de rotina
+        </button>
+
+        <button type="button" role="tab"
+            id="aba-btn-espacos"
+            aria-controls="aba-espacos"
+            aria-selected="false"
+            tabindex="-1">
+            Entrega e devolução
+        </button>
+
+        <button type="button" role="tab"
+            id="aba-btn-historico"
+            aria-controls="aba-historico"
+            aria-selected="false"
+            tabindex="-1">
+            Histórico
+        </button>
+
+        <button type="button" role="tab"
+            id="aba-btn-sincronizacao"
+            aria-controls="aba-sincronizacao"
+            aria-selected="false"
+            tabindex="-1">
+            Aguardando sincronização
+            <span id="aba-contador-sincronizacao"
+                class="aba-contador" hidden></span>
+        </button>
+
+    </nav>
+
+    <!-- 1. VISTORIAS DE ROTINA -->
+
+    <section id="aba-rotina"
+        class="card vistorias-painel"
+        role="tabpanel"
+        aria-labelledby="aba-btn-rotina">
+
+        <h2>Vistorias de rotina</h2>
+
+        <p class="vistorias-intro">
+            Toque em um andar para ver os ambientes.
+        </p>
+
+        <div id="lista-andares" class="lista-andares">
+
+            <div class="estado-vazio">
+                <span>⌂</span>
+                <h3>Carregando andares...</h3>
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- 2. ENTREGA E DEVOLUÇÃO DE ESPAÇOS -->
+
+    <section id="aba-espacos"
+        class="card vistorias-painel"
+        role="tabpanel"
+        aria-labelledby="aba-btn-espacos"
+        hidden>
+
+        <h2>Entrega e devolução de espaços</h2>
+
+        <div class="vistorias-acoes">
+
+            <button type="button" class="btn-primario" disabled
+                title="Disponível em uma próxima etapa">
+                Registrar entrega
+            </button>
+
+            <button type="button" class="btn-secundario" disabled
+                title="Disponível em uma próxima etapa">
+                Registrar devolução
+            </button>
+
+        </div>
+
+        <div class="estado-vazio">
+            <span>⇄</span>
+            <h3>Nenhum espaço em utilização</h3>
+            <p>
+                A entrega e a devolução de espaços, com checklist
+                e fotos do estado do local, serão habilitadas
+                em uma próxima etapa.
+            </p>
+        </div>
+
+    </section>
+
+    <!-- 3. HISTÓRICO DE VISTORIAS -->
+
+    <section id="aba-historico"
+        class="card vistorias-painel"
+        role="tabpanel"
+        aria-labelledby="aba-btn-historico"
+        hidden>
+
+        <h2>Histórico de vistorias</h2>
+
+        <div class="estado-vazio">
+            <span>▤</span>
+            <h3>Nenhuma vistoria registrada</h3>
+            <p>
+                As vistorias concluídas aparecerão aqui, com data,
+                plantonista responsável e irregularidades encontradas.
+            </p>
+        </div>
+
+    </section>
+
+    <!-- 4. REGISTROS AGUARDANDO SINCRONIZAÇÃO -->
+
+    <section id="aba-sincronizacao"
+        class="card vistorias-painel"
+        role="tabpanel"
+        aria-labelledby="aba-btn-sincronizacao"
+        hidden>
+
+        <h2>Registros aguardando sincronização</h2>
+
+        <div id="lista-sincronizacao">
+
+            <div class="estado-vazio">
+                <span>⟳</span>
+                <h3>Nenhum registro aguardando sincronização</h3>
+                <p>
+                    Vistorias feitas sem internet ficarão guardadas
+                    neste aparelho e serão enviadas quando a conexão
+                    voltar.
+                </p>
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- RECURSOS EM PREPARAÇÃO -->
+
+    <section class="card vistorias-preparacao">
+
+        <h2>Recursos em preparação</h2>
+
+        <ul>
+            <li>Checklist individual por ambiente e equipamento</li>
+            <li>Fotos tiradas pelo celular</li>
+            <li>Registro das vistorias no banco de dados</li>
+            <li>Abrir manutenção a partir de uma irregularidade</li>
+            <li>Aviso pelo WhatsApp</li>
+            <li>Continuidade entre plantonistas</li>
+            <li>Funcionamento sem internet</li>
+        </ul>
+
+    </section>
+
+</section>

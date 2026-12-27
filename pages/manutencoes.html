@@ -1,0 +1,275 @@
+
+<section id="modulo-manutencoes">
+
+    <!-- CABEÇALHO -->
+
+    <header class="manutencoes-header">
+
+        <div>
+            <h1>Manutenções</h1>
+            <p>Controle de manutenções do condomínio</p>
+        </div>
+
+        <button id="btn-nova-manutencao" class="btn-primario">
+            + Nova manutenção
+        </button>
+
+    </header>
+
+    <!-- INDICADORES -->
+
+    <section class="manutencoes-indicadores">
+
+        <article class="indicador amarelo">
+            <p>Pendentes</p>
+            <h2 id="total-pendentes">—</h2>
+        </article>
+
+        <article class="indicador azul">
+            <p>Em andamento</p>
+            <h2 id="total-andamento">—</h2>
+        </article>
+
+        <article class="indicador roxo">
+            <p>Aguardando retorno</p>
+            <h2 id="total-aguardando">—</h2>
+        </article>
+
+        <article class="indicador verde">
+            <p>Concluídas</p>
+            <h2 id="total-concluidas">—</h2>
+        </article>
+
+    </section>
+
+    <!-- FORMULÁRIO DE CADASTRO -->
+
+    <section id="cadastro-manutencao" class="card" hidden>
+
+        <h2>Registrar nova manutenção</h2>
+
+        <form id="form-manutencao">
+
+            <div class="form-grid">
+
+                <div class="campo">
+                    <label for="titulo-manutencao">
+                        Título da manutenção
+                    </label>
+
+                    <input
+                        type="text"
+                        id="titulo-manutencao"
+                        placeholder="Ex.: Lâmpada queimada"
+                        maxlength="150"
+                        required>
+                </div>
+
+                <div class="campo">
+                    <label for="local-manutencao">
+                        Local / Pavimento
+                    </label>
+
+                    <input
+                        type="text"
+                        id="local-manutencao"
+                        placeholder="Ex.: Subsolo 2"
+                        maxlength="150"
+                        required>
+                </div>
+
+                <div class="campo">
+                    <label for="equipamento-manutencao">
+                        Equipamento
+                    </label>
+
+                    <select id="equipamento-manutencao">
+                        <option value="">Nenhum / não se aplica</option>
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="categoria-manutencao">
+                        Categoria
+                    </label>
+
+                    <select id="categoria-manutencao" required>
+
+                        <option value="">Selecione</option>
+                        <option value="eletrica">Elétrica</option>
+                        <option value="hidraulica">Hidráulica</option>
+                        <option value="elevadores">Elevadores</option>
+                        <option value="piscina">Piscina</option>
+                        <option value="climatizacao">Climatização</option>
+                        <option value="cftv">CFTV</option>
+                        <option value="bombas">Bombas</option>
+                        <option value="civil">Manutenção civil</option>
+                        <option value="outros">Outros</option>
+
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="prioridade-manutencao">
+                        Prioridade
+                    </label>
+
+                    <select id="prioridade-manutencao" required>
+
+                        <option value="baixa">Baixa</option>
+                        <option value="media" selected>Média</option>
+                        <option value="alta">Alta</option>
+                        <option value="urgente">Urgente</option>
+
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="status-manutencao">
+                        Status
+                    </label>
+
+                    <select id="status-manutencao" required>
+
+                        <option value="pendente">Pendente</option>
+                        <option value="andamento">Em andamento</option>
+                        <option value="aguardando_peca">Aguardando peça</option>
+                        <option value="aguardando_retorno">Aguardando retorno</option>
+                        <option value="concluida">Concluída</option>
+
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="empresa-manutencao">
+                        Empresa responsável
+                    </label>
+
+                    <input
+                        type="text"
+                        id="empresa-manutencao"
+                        placeholder="Se houver"
+                        maxlength="150">
+                </div>
+
+                <div class="campo campo-completo">
+
+                    <label for="descricao-manutencao">
+                        Descrição da manutenção
+                    </label>
+
+                    <textarea
+                        id="descricao-manutencao"
+                        rows="5"
+                        placeholder="Descreva o problema identificado..."
+                        maxlength="5000"
+                        required></textarea>
+
+                </div>
+
+                <div class="campo campo-completo">
+
+                    <label for="fotos-manutencao">
+                        Anexar fotos
+                    </label>
+
+                    <input
+                        type="file"
+                        id="fotos-manutencao"
+                        accept="image/*"
+                        multiple
+                        disabled>
+
+                    <small>
+                        Disponível após integração do armazenamento.
+                    </small>
+
+                </div>
+
+            </div>
+
+            <p id="mensagem-manutencao" role="status"></p>
+
+            <div class="form-acoes">
+
+                <button
+                    type="button"
+                    id="btn-cancelar-manutencao"
+                    class="btn-secundario">
+                    Cancelar
+                </button>
+
+                <button
+                    type="submit"
+                    id="btn-salvar-manutencao"
+                    class="btn-primario"
+                    disabled>
+                    Salvar manutenção
+                </button>
+
+            </div>
+
+        </form>
+
+    </section>
+
+    <!-- PESQUISA E FILTROS -->
+
+    <section class="card filtros-manutencoes">
+
+        <input
+            type="search"
+            id="pesquisa-manutencao"
+            placeholder="Pesquisar manutenção..."
+            aria-label="Pesquisar manutenção">
+
+        <select id="filtro-status" aria-label="Filtrar por status">
+
+            <option value="">Todos os status</option>
+            <option value="pendente">Pendentes</option>
+            <option value="andamento">Em andamento</option>
+            <option value="aguardando_peca">Aguardando peça</option>
+            <option value="aguardando_retorno">Aguardando retorno</option>
+            <option value="concluida">Concluídas</option>
+
+        </select>
+
+        <select id="filtro-prioridade" aria-label="Filtrar por prioridade">
+
+            <option value="">Todas as prioridades</option>
+            <option value="baixa">Baixa</option>
+            <option value="media">Média</option>
+            <option value="alta">Alta</option>
+            <option value="urgente">Urgente</option>
+
+        </select>
+
+        <select id="filtro-equipamento" aria-label="Filtrar por equipamento">
+
+            <option value="">Todos os equipamentos</option>
+
+        </select>
+
+    </section>
+
+    <!-- HISTÓRICO -->
+
+    <section class="card">
+
+        <h2>Histórico de manutenções</h2>
+
+        <div id="lista-manutencoes">
+
+            <div class="estado-vazio">
+
+                <span>⚙</span>
+
+                <h3>Carregando manutenções...</h3>
+
+            </div>
+
+        </div>
+
+    </section>
+
+</section>

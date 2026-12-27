@@ -1,0 +1,345 @@
+
+/* ===================================
+   SMARTCONDO - VERSÁTIL SISTEMAS
+   MÓDULO DE VISTORIAS
+   Reaproveita as classes do painel.css:
+   .card, .indicador, .estado-vazio, .btn-*
+=================================== */
+
+#modulo-vistorias {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* CABEÇALHO */
+
+.vistorias-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.vistorias-header h1 {
+    font-size: 26px;
+    color: var(--primaria);
+}
+
+.vistorias-header p {
+    color: var(--cinza);
+    font-size: 13px;
+    margin-top: 5px;
+}
+
+/* INDICADOR DE CONEXÃO */
+
+.status-conexao {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    background: white;
+    border: 1px solid var(--borda);
+    color: var(--cinza);
+}
+
+.status-conexao::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.conexao-online {
+    color: #047857;
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+}
+
+.conexao-offline {
+    color: #b91c1c;
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.conexao-pendente {
+    color: #b45309;
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+
+/* INDICADORES */
+
+.vistorias-indicadores {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+#modulo-vistorias .laranja {
+    border-top-color: #f97316;
+}
+
+/* ABAS */
+
+.vistorias-abas {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+
+.vistorias-abas [role="tab"] {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--borda);
+    background: white;
+    color: var(--texto);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: 0.2s;
+}
+
+.vistorias-abas [role="tab"]:hover {
+    border-color: var(--secundaria);
+}
+
+.vistorias-abas [aria-selected="true"] {
+    background: var(--primaria);
+    border-color: var(--primaria);
+    color: white;
+}
+
+.aba-contador {
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #f59e0b;
+    color: white;
+    font-size: 12px;
+    text-align: center;
+}
+
+/* PAINÉIS */
+
+.vistorias-intro {
+    color: var(--cinza);
+    font-size: 13px;
+    margin-top: 14px;
+}
+
+.vistorias-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+/* ANDARES (PAINÉIS RECOLHÍVEIS) */
+
+.lista-andares {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.andar {
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.andar summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 12px 16px;
+    cursor: pointer;
+    list-style: none;
+    background: var(--fundo);
+    user-select: none;
+}
+
+.andar summary::-webkit-details-marker {
+    display: none;
+}
+
+.andar summary:hover {
+    background: #e2e8f0;
+}
+
+.andar summary:focus-visible {
+    outline: 3px solid var(--destaque);
+    outline-offset: -3px;
+}
+
+.andar-seta {
+    font-size: 16px;
+    color: var(--primaria);
+    transition: transform 0.2s;
+}
+
+.andar[open] .andar-seta {
+    transform: rotate(90deg);
+}
+
+.andar-titulo {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.andar-titulo strong {
+    color: var(--primaria);
+    font-size: 15px;
+}
+
+.andar-titulo small {
+    color: var(--cinza);
+    font-size: 12px;
+}
+
+.andar-contador {
+    color: var(--cinza);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* AMBIENTES */
+
+.ambientes {
+    list-style: none;
+}
+
+.ambiente {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--borda);
+    font-size: 14px;
+}
+
+.ambiente-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ambiente-info small {
+    color: var(--cinza);
+    font-size: 12px;
+}
+
+.ambiente-situacao {
+    color: var(--cinza);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.ambiente .btn-secundario {
+    padding: 8px 14px;
+    min-height: 40px;
+    font-size: 13px;
+}
+
+/* FILA DE SINCRONIZAÇÃO */
+
+.fila-sincronizacao {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.fila-sincronizacao li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    border: 1px solid var(--borda);
+    border-left: 4px solid #f59e0b;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.fila-sincronizacao small {
+    color: var(--cinza);
+    font-size: 12px;
+}
+
+/* RECURSOS EM PREPARAÇÃO */
+
+.vistorias-preparacao ul {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px 20px;
+    margin-top: 16px;
+    padding-left: 18px;
+    color: var(--cinza);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* RESPONSIVIDADE - TABLETS */
+
+@media (max-width: 1100px) {
+
+    .vistorias-indicadores {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* RESPONSIVIDADE - CELULARES */
+
+@media (max-width: 768px) {
+
+    .vistorias-header h1 {
+        font-size: 22px;
+    }
+
+    .vistorias-indicadores {
+        gap: 12px;
+    }
+
+    .ambiente {
+        flex-wrap: wrap;
+    }
+
+    .ambiente-situacao {
+        order: 3;
+        flex-basis: 100%;
+    }
+
+    .vistorias-acoes button {
+        flex: 1;
+    }
+
+    .vistorias-preparacao ul {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 360px) {
+
+    .vistorias-indicadores {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SmartCondo - Recuperar senha</title>
+
+    <link rel="stylesheet" href="../css/login.css">
+</head>
+<body>
+
+    <main class="login-container">
+
+        <section class="login-card">
+
+            <h1>SmartCondo</h1>
+
+            <h2>Nova senha</h2>
+
+            <form id="form-recuperacao" hidden>
+
+                <div class="form-group">
+
+                    <label for="nova-senha">
+                        Nova senha
+                    </label>
+
+                    <div class="campo-senha">
+                        <input
+                            type="password"
+                            id="nova-senha"
+                            autocomplete="new-password"
+                            minlength="12"
+                            required
+                        >
+                        <button type="button" class="btn-olho" data-alvo="nova-senha"
+                            aria-label="Mostrar senha" aria-pressed="false">
+                            <svg class="olho-aberto" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                            <svg class="olho-fechado" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.6 3.6M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>
+                                <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>
+                                <path d="M3 3l18 18"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                </div>
+
+                <button type="submit" id="btn-login">
+                    Alterar senha
+                </button>
+
+            </form>
+
+            <p id="mensagem" role="status">
+                Validando link de recuperação...
+            </p>
+
+            <a id="voltar-login" href="../index.html" hidden>
+                Voltar ao login
+            </a>
+
+        </section>
+
+    </main>
+
+    <script src="../js/mostrar-senha.js" defer></script>
+
+    <script type="module"
+        src="../js/recuperar-senha.js">
+    </script>
+
+</body>
+</html>
