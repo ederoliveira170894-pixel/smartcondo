@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d4f78"/>
+      <stop offset="1" stop-color="#102b43"/>
+    </linearGradient>
+    <linearGradient id="predio" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dbe7f1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Fundo azul do sistema (cobre tudo: o celular arredonda os cantos) -->
+  <rect width="512" height="512" fill="url(#fundo)"/>
+
+  <!-- Brilho suave no alto -->
+  <circle cx="380" cy="120" r="170" fill="#2dd4bf" opacity="0.10"/>
+
+  <!-- Prédios (dentro da área segura central) -->
+  <g>
+    <!-- prédio da esquerda -->
+    <rect x="132" y="218" width="78" height="170" rx="10" fill="#2dd4bf"/>
+    <rect x="150" y="244" width="16" height="16" rx="3" fill="#102b43" opacity=".55"/>
+    <rect x="176" y="244" width="16" height="16" rx="3" fill="#102b43" opacity=".55"/>
+    <rect x="150" y="276" width="16" height="16" rx="3" fill="#102b43" opacity=".55"/>
+    <rect x="176" y="276" width="16" height="16" rx="3" fill="#102b43" opacity=".55"/>
+    <rect x="150" y="308" width="16" height="16" rx="3" fill="#102b43" opacity=".55"/>
+    <rect x="176" y="308" width="16" height="16" rx="3" fill="#102b43" opacity=".55"/>
+
+    <!-- prédio da direita -->
+    <rect x="302" y="258" width="78" height="130" rx="10" fill="#5eead4"/>
+    <rect x="320" y="284" width="16" height="16" rx="3" fill="#102b43" opacity=".5"/>
+    <rect x="346" y="284" width="16" height="16" rx="3" fill="#102b43" opacity=".5"/>
+    <rect x="320" y="316" width="16" height="16" rx="3" fill="#102b43" opacity=".5"/>
+    <rect x="346" y="316" width="16" height="16" rx="3" fill="#102b43" opacity=".5"/>
+
+    <!-- prédio central (mais alto) -->
+    <rect x="196" y="132" width="120" height="256" rx="12" fill="url(#predio)"/>
+    <rect x="196" y="132" width="26" height="256" rx="12" fill="#ffffff"/>
+    <g fill="#163b5c">
+      <rect x="220" y="160" width="22" height="22" rx="4"/>
+      <rect x="270" y="160" width="22" height="22" rx="4"/>
+      <rect x="220" y="202" width="22" height="22" rx="4"/>
+      <rect x="270" y="202" width="22" height="22" rx="4"/>
+      <rect x="220" y="244" width="22" height="22" rx="4"/>
+      <rect x="270" y="244" width="22" height="22" rx="4"/>
+      <rect x="220" y="286" width="22" height="22" rx="4"/>
+      <rect x="270" y="286" width="22" height="22" rx="4"/>
+    </g>
+    <!-- porta -->
+    <rect x="238" y="334" width="36" height="54" rx="6" fill="#2dd4bf"/>
+
+    <!-- chão -->
+    <rect x="112" y="384" width="288" height="10" rx="5" fill="#2dd4bf"/>
+  </g>
+</svg>
