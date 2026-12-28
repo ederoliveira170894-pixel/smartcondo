@@ -48,6 +48,57 @@ export async function iniciarManutencoes(vinculo) {
     const campoEquipamento = elemento("equipamento-manutencao");
     const campoCategoria = elemento("categoria-manutencao");
     const filtroEquipamento = elemento("filtro-equipamento");
+    const campoLocal = elemento("local-manutencao");
+    const campoLocalOutro = elemento("local-outro-manutencao");
+
+    // LOCAL / PAVIMENTO
+    // Lista fixa de pavimentos + "Outro local" para digitar
+
+    const LOCAL_OUTRO = "__outro";
+
+    function mostrarLocalOutro(mostrar) {
+
+        campoLocalOutro.hidden = !mostrar;
+        campoLocalOutro.required = mostrar;
+
+        if (!mostrar) campoLocalOutro.value = "";
+    }
+
+    campoLocal.addEventListener("change", () => {
+
+        const outro = campoLocal.value === LOCAL_OUTRO;
+
+        mostrarLocalOutro(outro);
+
+        if (outro) campoLocalOutro.focus();
+    });
+
+    function lerLocal() {
+
+        return campoLocal.value === LOCAL_OUTRO
+            ? campoLocalOutro.value.trim()
+            : campoLocal.value;
+    }
+
+    function preencherLocal(local) {
+
+        const naLista = [...campoLocal.options].some(
+            o => o.value === local && o.value !== LOCAL_OUTRO
+        );
+
+        if (naLista) {
+
+            campoLocal.value = local;
+            mostrarLocalOutro(false);
+
+        } else {
+
+            // Locais antigos ou vindos das vistorias (ex.: 34º andar)
+            campoLocal.value = LOCAL_OUTRO;
+            mostrarLocalOutro(true);
+            campoLocalOutro.value = local || "";
+        }
+    }
 
     const statusNomes = {
         pendente: "Pendente",
@@ -190,6 +241,8 @@ export async function iniciarManutencoes(vinculo) {
 
         formulario.reset();
 
+        mostrarLocalOutro(false);
+
         removerOpcoesTemporarias();
 
         manutencaoEmEdicao = null;
@@ -215,7 +268,7 @@ export async function iniciarManutencoes(vinculo) {
 
             titulo: elemento("titulo-manutencao").value.trim(),
 
-            local: elemento("local-manutencao").value.trim(),
+            local: lerLocal(),
 
             equipamento_id: campoEquipamento.value || null,
 
@@ -898,7 +951,7 @@ export async function iniciarManutencoes(vinculo) {
 
         elemento("titulo-manutencao").value = m.titulo;
 
-        elemento("local-manutencao").value = m.local;
+        preencherLocal(m.local);
 
         // Equipamento desativado: mostra para não perder o vínculo
 

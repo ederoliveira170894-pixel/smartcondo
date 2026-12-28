@@ -70,17 +70,28 @@
                         Local / Pavimento
                     </label>
 
+                    <select id="local-manutencao" required>
+                        <option value="">Selecione</option>
+                        <option>Garagem</option>
+                        <option>Térreo</option>
+                        <option>Subsolo 1</option>
+                        <option>Subsolo 2</option>
+                        <option>Casa de bombas - Subsolo 2</option>
+                        <option value="__outro">Outro local (digitar)</option>
+                    </select>
+
                     <input
                         type="text"
-                        id="local-manutencao"
-                        placeholder="Ex.: Subsolo 2"
+                        id="local-outro-manutencao"
+                        aria-label="Digite o local"
+                        placeholder="Ex.: 34º andar - Churrasqueira"
                         maxlength="150"
-                        required>
+                        hidden>
                 </div>
 
                 <div class="campo">
                     <label for="equipamento-manutencao">
-                        Equipamento
+                        Equipamento / Hall
                     </label>
 
                     <select id="equipamento-manutencao">
@@ -244,9 +255,9 @@
 
         </select>
 
-        <select id="filtro-equipamento" aria-label="Filtrar por equipamento">
+        <select id="filtro-equipamento" aria-label="Filtrar por equipamento ou hall">
 
-            <option value="">Todos os equipamentos</option>
+            <option value="">Todos os equipamentos / halls</option>
 
         </select>
 

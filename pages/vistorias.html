@@ -19,8 +19,8 @@
 
     </header>
 
-    <!-- INDICADORES -->
-    <!-- "—" = ainda sem dados: os valores virão do Supabase na próxima etapa -->
+    <!-- INDICADORES (calculados das vistorias gravadas no Supabase
+         e das que estão aguardando envio neste aparelho) -->
 
     <section class="vistorias-indicadores">
 
@@ -32,21 +32,25 @@
         <article class="indicador amarelo">
             <p>Vistorias pendentes</p>
             <h2 id="ind-vistorias-pendentes">—</h2>
+            <small>Ambientes ainda não vistoriados hoje</small>
         </article>
 
         <article class="indicador laranja">
             <p>Irregularidades identificadas</p>
             <h2 id="ind-irregularidades">—</h2>
+            <small>Na última vistoria de cada ambiente</small>
         </article>
 
         <article class="indicador vermelho">
             <p>Irregularidades urgentes</p>
             <h2 id="ind-irregularidades-urgentes">—</h2>
+            <small>Ambientes com última vistoria urgente</small>
         </article>
 
         <article class="indicador azul">
             <p>Espaços em utilização</p>
             <h2 id="ind-espacos-uso">—</h2>
+            <small>Disponível com Entrega e devolução</small>
         </article>
 
         <article class="indicador roxo">
@@ -106,9 +110,11 @@
 
         <h2>Vistorias de rotina</h2>
 
-        <p class="vistorias-intro">
+        <p id="vistorias-intro" class="vistorias-intro">
             Toque em um andar para ver os ambientes.
         </p>
+
+        <div id="aviso-vistoria" class="aviso-vistoria" role="status" hidden></div>
 
         <div id="lista-andares" class="lista-andares">
 
@@ -167,13 +173,24 @@
 
         <h2>Histórico de vistorias</h2>
 
-        <div class="estado-vazio">
-            <span>▤</span>
-            <h3>Nenhuma vistoria registrada</h3>
-            <p>
-                As vistorias concluídas aparecerão aqui, com data,
-                plantonista responsável e irregularidades encontradas.
-            </p>
+        <div class="historico-filtros">
+
+            <select id="filtro-historico" aria-label="Filtrar histórico">
+                <option value="">Todas as vistorias</option>
+                <option value="irregular">Com irregularidades</option>
+                <option value="urgente">Urgentes</option>
+                <option value="ok">Sem irregularidades</option>
+            </select>
+
+        </div>
+
+        <div id="lista-historico">
+
+            <div class="estado-vazio">
+                <span>▤</span>
+                <h3>Carregando histórico...</h3>
+            </div>
+
         </div>
 
     </section>
@@ -187,6 +204,14 @@
         hidden>
 
         <h2>Registros aguardando sincronização</h2>
+
+        <div class="vistorias-acoes">
+            <button type="button" id="btn-sincronizar" class="btn-primario">
+                Enviar agora
+            </button>
+        </div>
+
+        <p id="mensagem-sincronizacao" class="vistorias-intro" role="status"></p>
 
         <div id="lista-sincronizacao">
 
@@ -211,15 +236,95 @@
         <h2>Recursos em preparação</h2>
 
         <ul>
-            <li>Checklist individual por ambiente e equipamento</li>
             <li>Fotos tiradas pelo celular</li>
-            <li>Registro das vistorias no banco de dados</li>
-            <li>Abrir manutenção a partir de uma irregularidade</li>
-            <li>Aviso pelo WhatsApp</li>
-            <li>Continuidade entre plantonistas</li>
-            <li>Funcionamento sem internet</li>
+            <li>Entrega e devolução de espaços</li>
+            <li>Envio automático pelo WhatsApp (API oficial)</li>
+            <li>Cadastro de andares e ambientes pelo sistema</li>
         </ul>
 
     </section>
+
+    <!-- CHECKLIST DA VISTORIA (janela) -->
+
+    <dialog id="dialogo-vistoria"
+        class="dialogo-vistoria"
+        aria-labelledby="vistoria-titulo">
+
+        <form id="form-vistoria" novalidate>
+
+            <header class="dialogo-cabecalho">
+
+                <div>
+                    <h2 id="vistoria-titulo">Vistoria</h2>
+                    <p id="vistoria-subtitulo"></p>
+                </div>
+
+                <button type="button"
+                    id="btn-fechar-vistoria"
+                    class="btn-fechar"
+                    aria-label="Fechar">✕</button>
+
+            </header>
+
+            <div class="dialogo-corpo">
+
+                <div class="checklist-topo">
+                    <p>Marque cada item.</p>
+                    <button type="button"
+                        id="btn-todos-ok"
+                        class="btn-secundario">
+                        Marcar todos como OK
+                    </button>
+                </div>
+
+                <ol id="vistoria-itens" class="checklist"></ol>
+
+                <section id="vistoria-irregular" class="vistoria-irregular" hidden>
+
+                    <label class="check-linha">
+                        <input type="checkbox" id="vistoria-urgente">
+                        Irregularidade urgente
+                    </label>
+
+                    <label class="check-linha">
+                        <input type="checkbox" id="vistoria-abrir-chamado" checked>
+                        Abrir manutenção com as irregularidades
+                    </label>
+
+                </section>
+
+                <div class="campo">
+                    <label for="vistoria-observacao">
+                        Observação geral (opcional)
+                    </label>
+                    <textarea id="vistoria-observacao"
+                        rows="3"
+                        maxlength="2000"
+                        placeholder="Ex.: Tudo em ordem. Luz do corredor piscando, já avisado."></textarea>
+                </div>
+
+                <p id="mensagem-vistoria" class="mensagem-erro" role="alert"></p>
+
+            </div>
+
+            <footer class="dialogo-rodape">
+
+                <button type="button"
+                    id="btn-cancelar-vistoria"
+                    class="btn-secundario">
+                    Cancelar
+                </button>
+
+                <button type="submit"
+                    id="btn-salvar-vistoria"
+                    class="btn-primario">
+                    Salvar vistoria
+                </button>
+
+            </footer>
+
+        </form>
+
+    </dialog>
 
 </section>
