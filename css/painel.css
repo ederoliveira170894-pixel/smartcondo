@@ -410,7 +410,8 @@ button:focus-visible {
 
 .btn-primario,
 .btn-secundario,
-.btn-concluir {
+.btn-concluir,
+.btn-reabrir {
     border: none;
     border-radius: 8px;
     padding: 12px 18px;
@@ -636,6 +637,91 @@ button:focus-visible {
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 8px;
+}
+
+.btn-reabrir {
+    background: white;
+    color: #b45309;
+    border: 1px solid #f59e0b;
+}
+
+.btn-reabrir:hover:not(:disabled) {
+    background: #fffbeb;
+}
+
+.btn-reabrir:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.aviso-concluida {
+    width: 100%;
+    color: var(--cinza);
+    font-size: 13px;
+}
+
+/* HISTÓRICO DE MANUTENÇÕES (recolhível pela seta) */
+
+.painel-historico-manutencoes summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--borda);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+.painel-historico-manutencoes summary::-webkit-details-marker {
+    display: none;
+}
+
+.painel-historico-manutencoes summary h2 {
+    flex: 1;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.painel-historico-manutencoes details:not([open]) summary {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.seta-historico {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--fundo);
+    flex-shrink: 0;
+}
+
+.seta-historico::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--texto);
+    border-bottom: 2px solid var(--texto);
+    transform: rotate(-45deg);
+    transition: transform 0.2s;
+}
+
+.painel-historico-manutencoes details[open] .seta-historico::before {
+    transform: rotate(45deg);
+}
+
+.painel-historico-manutencoes summary:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 4px;
+    border-radius: 6px;
+}
+
+.contador-historico {
+    color: var(--cinza);
+    font-size: 13px;
+    white-space: nowrap;
 }
 
 /* HISTÓRICO (LINHA DO TEMPO) */

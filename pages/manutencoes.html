@@ -265,21 +265,30 @@
 
     <!-- HISTÓRICO -->
 
-    <section class="card">
+    <section class="card painel-historico-manutencoes">
 
-        <h2>Histórico de manutenções</h2>
+        <!-- Começa recolhido: toque na seta para ver a lista -->
+        <details id="painel-historico-manutencoes">
 
-        <div id="lista-manutencoes">
+            <summary>
+                <span class="seta-historico" aria-hidden="true"></span>
+                <h2>Histórico de manutenções</h2>
+                <span id="contador-manutencoes" class="contador-historico"></span>
+            </summary>
 
-            <div class="estado-vazio">
+            <div id="lista-manutencoes">
 
-                <span>⚙</span>
+                <div class="estado-vazio">
 
-                <h3>Carregando manutenções...</h3>
+                    <span>⚙</span>
+
+                    <h3>Carregando manutenções...</h3>
+
+                </div>
 
             </div>
 
-        </div>
+        </details>
 
     </section>
 

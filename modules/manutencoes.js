@@ -28,6 +28,14 @@ export async function iniciarManutencoes(vinculo) {
     const podeComentar =
         podeEditar || vinculo.perfil === "administracao";
 
+    // Manutenção concluída fica travada; só o administrador reabre
+    // (a mesma regra é aplicada no banco: 08_trava_manutencao_concluida.sql)
+    const podeReabrir = vinculo.perfil === "administrador";
+
+    // Erro da trava do banco (script 08)
+    const erroDeTrava = error =>
+        String(error?.message || "").includes("MANUTENCAO_CONCLUIDA");
+
     let manutencoes = [];
     let equipamentos = new Map();
     let manutencaoEmEdicao = null;
@@ -264,6 +272,16 @@ export async function iniciarManutencoes(vinculo) {
 
         if (manutencaoEmEdicao && !podeEditar) return;
 
+        // Concluída enquanto o formulário estava aberto: não edita mais
+        if (manutencaoEmEdicao && manutencoes.find(
+            m => m.id === manutencaoEmEdicao)?.status === "concluida") {
+
+            mensagem.textContent =
+                "Esta manutenção já foi concluída: a edição está bloqueada.";
+
+            return;
+        }
+
         const dados = {
 
             titulo: elemento("titulo-manutencao").value.trim(),
@@ -364,8 +382,9 @@ export async function iniciarManutencoes(vinculo) {
 
             console.error("Erro ao salvar:", error);
 
-            mensagem.textContent =
-                "Não foi possível salvar a manutenção.";
+            mensagem.textContent = erroDeTrava(error)
+                ? "Esta manutenção já foi concluída: a edição está bloqueada."
+                : "Não foi possível salvar a manutenção.";
 
         } finally {
 
@@ -495,6 +514,12 @@ export async function iniciarManutencoes(vinculo) {
                 (!prioridade || m.prioridade === prioridade) &&
                 (!equipamento || m.equipamento_id === equipamento);
         });
+
+        const filtrando = Boolean(pesquisa || status || prioridade || equipamento);
+
+        elemento("contador-manutencoes").textContent = filtrando
+            ? `${filtradas.length} de ${manutencoes.length}`
+            : `${manutencoes.length} ${manutencoes.length === 1 ? "registro" : "registros"}`;
 
         lista.replaceChildren();
 
@@ -650,15 +675,29 @@ export async function iniciarManutencoes(vinculo) {
 
         acoes.append(botaoHistorico);
 
+        const concluida = m.status === "concluida";
+
         if (podeEditar) {
 
             const editar = criarTexto("button", "Editar", "btn-primario");
 
             editar.type = "button";
 
-            editar.addEventListener("click", () => {
-                editarManutencao(m);
-            });
+            // Concluída: edição bloqueada (o histórico continua aberto
+            // para consulta e comentários)
+            if (concluida) {
+
+                editar.disabled = true;
+                editar.title = "Manutenção concluída: edição bloqueada";
+                editar.setAttribute("aria-label",
+                    "Editar (bloqueado: manutenção concluída)");
+
+            } else {
+
+                editar.addEventListener("click", () => {
+                    editarManutencao(m);
+                });
+            }
 
             acoes.append(editar);
 
@@ -681,6 +720,27 @@ export async function iniciarManutencoes(vinculo) {
                 });
 
                 acoes.append(concluir);
+            }
+
+            if (concluida && podeReabrir) {
+
+                const reabrir = criarTexto("button", "Reabrir", "btn-reabrir");
+
+                reabrir.type = "button";
+
+                reabrir.addEventListener("click", () => {
+                    reabrirManutencao(m, reabrir);
+                });
+
+                acoes.append(reabrir);
+            }
+
+            if (concluida) {
+                acoes.append(criarTexto("small",
+                    podeReabrir
+                        ? "🔒 Concluída: edição bloqueada. Para alterar, reabra."
+                        : "🔒 Concluída: edição bloqueada (só o administrador reabre).",
+                    "aviso-concluida"));
             }
         }
 
@@ -834,7 +894,9 @@ export async function iniciarManutencoes(vinculo) {
 
         const rotulo = criarTexto(
             "label",
-            podeEditar ? "Registrar atualização" : "Adicionar comentário"
+            podeEditar && m.status !== "concluida"
+                ? "Registrar atualização"
+                : "Adicionar comentário"
         );
 
         rotulo.htmlFor = idCampo;
@@ -852,7 +914,8 @@ export async function iniciarManutencoes(vinculo) {
 
         let seletorStatus = null;
 
-        if (podeEditar) {
+        // Concluída: só comentários (o status não muda mais)
+        if (podeEditar && m.status !== "concluida") {
 
             seletorStatus = document.createElement("select");
 
@@ -943,7 +1006,7 @@ export async function iniciarManutencoes(vinculo) {
 
     function editarManutencao(m) {
 
-        if (!podeEditar || salvando) return;
+        if (!podeEditar || salvando || m.status === "concluida") return;
 
         removerOpcoesTemporarias();
 
@@ -994,6 +1057,51 @@ export async function iniciarManutencoes(vinculo) {
         });
     }
 
+    // REABRIR MANUTENÇÃO (somente administrador)
+    // Volta para Pendente; o motivo fica no histórico com o nome
+    // de quem reabriu
+
+    async function reabrirManutencao(m, botao) {
+
+        if (!podeReabrir || salvando || m.status !== "concluida") return;
+
+        const motivo = (prompt(
+            "Reabrir esta manutenção?\n\nInforme o motivo da reabertura:"
+        ) || "").trim();
+
+        if (!motivo) return;
+
+        salvando = true;
+        botao.disabled = true;
+
+        try {
+
+            await registrarAtualizacao(
+                m.id,
+                `Manutenção reaberta. Motivo: ${motivo.slice(0, 4900)}`,
+                "pendente"
+            );
+
+            cacheHistorico.delete(m.id);
+
+            await carregarManutencoes();
+
+        } catch (error) {
+
+            console.error("Erro ao reabrir:", error);
+
+            alert(erroDeTrava(error)
+                ? "Somente o administrador pode reabrir a manutenção."
+                : "Não foi possível reabrir a manutenção.");
+
+        } finally {
+
+            salvando = false;
+
+            if (botao.isConnected) botao.disabled = false;
+        }
+    }
+
     // CONCLUIR MANUTENÇÃO
 
     async function concluirManutencao(m, botao) {
@@ -1039,17 +1147,28 @@ export async function iniciarManutencoes(vinculo) {
 
     // EVENTOS DOS FILTROS
 
+    // Ao pesquisar ou filtrar, o histórico abre sozinho
+    // para mostrar o resultado
+    const painelHistorico = elemento("painel-historico-manutencoes");
+
+    function filtrar() {
+
+        painelHistorico.open = true;
+
+        renderizarManutencoes();
+    }
+
     elemento("pesquisa-manutencao")
-        .addEventListener("input", renderizarManutencoes);
+        .addEventListener("input", filtrar);
 
     elemento("filtro-status")
-        .addEventListener("change", renderizarManutencoes);
+        .addEventListener("change", filtrar);
 
     elemento("filtro-prioridade")
-        .addEventListener("change", renderizarManutencoes);
+        .addEventListener("change", filtrar);
 
     filtroEquipamento
-        .addEventListener("change", renderizarManutencoes);
+        .addEventListener("change", filtrar);
 
     // CARREGAMENTO INICIAL
     // Equipamentos primeiro: a lista mostra o nome de cada um
