@@ -14,6 +14,14 @@ import {
     iniciarVistorias
 } from "../modules/vistorias.js";
 
+import {
+    iniciarLocacoes
+} from "../modules/locacoes.js";
+
+// Locações: dados pessoais do morador (a limpeza não acessa;
+// a mesma regra é aplicada no banco, script 09)
+const PERFIS_LOCACOES = ["administrador", "zelador", "administracao"];
+
 // ========================================
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // CONTROLE DO PAINEL PRINCIPAL
@@ -141,6 +149,21 @@ function configurarMenu() {
         menuVistorias.addEventListener(
             "click",
             abrirVistorias
+        );
+    }
+
+    const menuLocacoes =
+        document.getElementById("menu-locacoes");
+
+    const podeLocacoes = PERFIS_LOCACOES.includes(vinculoAtual.perfil);
+
+    menuLocacoes.disabled = !podeLocacoes;
+
+    if (podeLocacoes) {
+
+        menuLocacoes.addEventListener(
+            "click",
+            abrirLocacoes
         );
     }
 }
@@ -307,6 +330,60 @@ async function abrirVistorias() {
                     Verifique os arquivos do sistema.
                 </p>
 
+            </div>
+        `;
+    }
+}
+
+// ABRIR MÓDULO DE LOCAÇÕES
+
+async function abrirLocacoes() {
+
+    if (!vinculoAtual || !PERFIS_LOCACOES.includes(vinculoAtual.perfil)) return;
+
+    const requisicao = ++requisicaoAtual;
+
+    const conteudo = document.querySelector(".conteudo");
+
+    ativarMenu("menu-locacoes");
+
+    conteudo.innerHTML = `
+        <div class="card">
+            <p>Carregando locações...</p>
+        </div>
+    `;
+
+    try {
+
+        const resposta = await fetch("./locacoes.html");
+
+        if (!resposta.ok) {
+            throw new Error(`Erro HTTP: ${resposta.status}`);
+        }
+
+        const html = await resposta.text();
+
+        if (requisicao !== requisicaoAtual) return;
+
+        if (document.getElementById("painel").hidden) return;
+
+        conteudo.innerHTML = html;
+
+        await iniciarLocacoes(vinculoAtual);
+
+    } catch (error) {
+
+        if (requisicao !== requisicaoAtual) return;
+
+        console.error("Erro ao carregar locações:", error);
+
+        conteudo.innerHTML = `
+            <div class="card">
+                <h2>Erro ao carregar locações</h2>
+                <p>
+                    Não foi possível abrir o módulo.
+                    Verifique os arquivos do sistema.
+                </p>
             </div>
         `;
     }

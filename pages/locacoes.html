@@ -1,0 +1,272 @@
+
+<section id="modulo-locacoes">
+
+    <!-- CABEÇALHO -->
+
+    <header class="vistorias-header">
+
+        <div>
+            <h1>Locações</h1>
+            <p>Espaço Gourmet e Churrasqueira: reserva, entrega e devolução</p>
+        </div>
+
+        <button type="button" id="btn-nova-locacao" class="btn-primario" hidden>
+            + Nova locação
+        </button>
+
+    </header>
+
+    <!-- INDICADORES -->
+
+    <section class="vistorias-indicadores locacoes-indicadores">
+
+        <article class="indicador amarelo">
+            <p>Aguardando entrega</p>
+            <h2 id="ind-aguardando-entrega">—</h2>
+            <small>Reservas sem entrega da chave</small>
+        </article>
+
+        <article class="indicador azul">
+            <p>Em utilização</p>
+            <h2 id="ind-em-utilizacao">—</h2>
+            <small>Chave com o morador</small>
+        </article>
+
+        <article class="indicador vermelho">
+            <p>Aguardando devolução</p>
+            <h2 id="ind-aguardando-devolucao">—</h2>
+            <small>Horário da reserva já terminou</small>
+        </article>
+
+        <article class="indicador verde">
+            <p>Finalizadas</p>
+            <h2 id="ind-finalizadas">—</h2>
+            <small id="ind-finalizadas-detalhe">Sem e com irregularidades</small>
+        </article>
+
+    </section>
+
+    <div id="aviso-locacao" class="aviso-vistoria" role="status" hidden></div>
+
+    <!-- LOCAÇÕES EM ANDAMENTO -->
+
+    <section class="card">
+
+        <h2>Reservas e espaços em uso</h2>
+
+        <p id="locacoes-intro" class="vistorias-intro">
+            Fluxo: registrar a locação → vistoria de entrega com o
+            morador e entrega da chave → vistoria de devolução e
+            devolução da chave.
+        </p>
+
+        <div id="lista-locacoes-ativas" class="lista-locacoes">
+
+            <div class="estado-vazio">
+                <span>⇄</span>
+                <h3>Carregando locações...</h3>
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- HISTÓRICO (recolhido) -->
+
+    <section class="card painel-historico-manutencoes">
+
+        <details id="painel-historico-locacoes">
+
+            <summary>
+                <span class="seta-historico" aria-hidden="true"></span>
+                <h2>Histórico de locações</h2>
+                <span id="contador-historico-locacoes" class="contador-historico"></span>
+            </summary>
+
+            <div id="lista-locacoes-historico" class="lista-locacoes"></div>
+
+        </details>
+
+    </section>
+
+    <!-- NOVA LOCAÇÃO (janela) -->
+
+    <dialog id="dialogo-nova-locacao"
+        class="dialogo-vistoria"
+        aria-labelledby="titulo-nova-locacao">
+
+        <form id="form-nova-locacao" novalidate>
+
+            <header class="dialogo-cabecalho">
+
+                <div>
+                    <h2 id="titulo-nova-locacao">Nova locação</h2>
+                    <p>Dados do morador responsável pela locação</p>
+                </div>
+
+                <button type="button" id="btn-fechar-nova-locacao"
+                    class="btn-fechar" aria-label="Fechar">✕</button>
+
+            </header>
+
+            <div class="dialogo-corpo">
+
+                <fieldset class="campo escolha-espaco">
+
+                    <legend>Espaço</legend>
+
+                    <label class="check-linha">
+                        <input type="radio" name="espaco" value="gourmet">
+                        Espaço Gourmet
+                    </label>
+
+                    <label class="check-linha">
+                        <input type="radio" name="espaco" value="churrasqueira">
+                        Churrasqueira
+                    </label>
+
+                    <label class="check-linha">
+                        <input type="radio" name="espaco" value="ambos">
+                        Ambos (Espaço Gourmet + Churrasqueira)
+                    </label>
+
+                </fieldset>
+
+                <div class="campo">
+                    <label for="locacao-morador">Nome do morador</label>
+                    <input type="text" id="locacao-morador" maxlength="120"
+                        autocomplete="off" placeholder="Morador responsável (não o proprietário)">
+                </div>
+
+                <div class="campos-lado">
+
+                    <div class="campo">
+                        <label for="locacao-unidade">Apartamento / unidade</label>
+                        <input type="text" id="locacao-unidade" maxlength="30"
+                            autocomplete="off" placeholder="Ex.: 1502">
+                    </div>
+
+                    <div class="campo">
+                        <label for="locacao-telefone">Telefone / WhatsApp</label>
+                        <input type="tel" id="locacao-telefone" maxlength="20"
+                            inputmode="tel" autocomplete="off" placeholder="(00) 00000-0000">
+                    </div>
+
+                </div>
+
+                <div class="campos-lado">
+
+                    <div class="campo">
+                        <label for="locacao-inicio">Início da reserva</label>
+                        <input type="datetime-local" id="locacao-inicio">
+                    </div>
+
+                    <div class="campo">
+                        <label for="locacao-fim">Término da reserva</label>
+                        <input type="datetime-local" id="locacao-fim">
+                    </div>
+
+                </div>
+
+                <div class="campo">
+                    <label for="locacao-observacao">Observação (opcional)</label>
+                    <textarea id="locacao-observacao" rows="2" maxlength="1000"
+                        placeholder="Ex.: Aniversário, cerca de 30 convidados."></textarea>
+                </div>
+
+                <p id="mensagem-nova-locacao" class="mensagem-erro" role="alert"></p>
+
+            </div>
+
+            <footer class="dialogo-rodape">
+                <button type="button" id="btn-cancelar-nova-locacao" class="btn-secundario">
+                    Cancelar
+                </button>
+                <button type="submit" id="btn-salvar-nova-locacao" class="btn-primario">
+                    Registrar locação
+                </button>
+            </footer>
+
+        </form>
+
+    </dialog>
+
+    <!-- VISTORIA DE ENTREGA / DEVOLUÇÃO (janela) -->
+
+    <dialog id="dialogo-vistoria-locacao"
+        class="dialogo-vistoria"
+        aria-labelledby="titulo-vistoria-locacao">
+
+        <form id="form-vistoria-locacao" novalidate>
+
+            <header class="dialogo-cabecalho">
+
+                <div>
+                    <h2 id="titulo-vistoria-locacao">Vistoria</h2>
+                    <p id="subtitulo-vistoria-locacao"></p>
+                </div>
+
+                <button type="button" id="btn-fechar-vistoria-locacao"
+                    class="btn-fechar" aria-label="Fechar">✕</button>
+
+            </header>
+
+            <div class="dialogo-corpo">
+
+                <p id="ajuda-vistoria-locacao" class="vistoria-aviso-ambiente"></p>
+
+                <div class="checklist-topo">
+                    <p>Marque o resultado de cada item.</p>
+                    <button type="button" id="btn-todos-ok-locacao" class="btn-secundario">
+                        Marcar todos como OK
+                    </button>
+                </div>
+
+                <div id="itens-vistoria-locacao"></div>
+
+                <section id="locacao-irregular" class="vistoria-irregular" hidden>
+
+                    <label id="linha-chamado-locacao" class="check-linha">
+                        <input type="checkbox" id="locacao-abrir-chamado" checked>
+                        Abrir manutenção com as avarias novas
+                    </label>
+
+                    <p class="ocorrencias-ajuda">
+                        Problemas novos (que não estavam na entrega) ficam
+                        registrados como responsabilidade da locação.
+                    </p>
+
+                </section>
+
+                <div class="campo">
+                    <label for="obs-vistoria-locacao">Observação geral (opcional)</label>
+                    <textarea id="obs-vistoria-locacao" rows="3" maxlength="2000"></textarea>
+                </div>
+
+                <label class="check-linha confirma-chave">
+                    <input type="checkbox" id="confirma-chave-locacao">
+                    <span id="texto-chave-locacao">Chave entregue ao morador</span>
+                </label>
+
+                <p id="mensagem-vistoria-locacao" class="mensagem-erro" role="alert"></p>
+
+            </div>
+
+            <footer class="dialogo-rodape">
+                <button type="button" id="btn-cancelar-vistoria-locacao" class="btn-secundario">
+                    Cancelar
+                </button>
+                <button type="submit" id="btn-salvar-vistoria-locacao" class="btn-primario">
+                    Confirmar entrega
+                </button>
+            </footer>
+
+        </form>
+
+    </dialog>
+
+    <!-- TERMO PARA IMPRESSÃO (assinatura do morador e do zelador) -->
+
+    <section id="termo-impressao" class="termo-impressao" aria-hidden="true"></section>
+
+</section>

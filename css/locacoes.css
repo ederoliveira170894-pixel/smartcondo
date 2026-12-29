@@ -1,0 +1,263 @@
+
+/* ===================================
+   SMARTCONDO - VERSÁTIL SISTEMAS
+   MÓDULO DE LOCAÇÕES
+   Reaproveita painel.css e vistorias.css
+   (indicadores, janelas, checklist, selos)
+=================================== */
+
+#modulo-locacoes {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+#modulo-locacoes [hidden] {
+    display: none !important;
+}
+
+.locacoes-indicadores {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.lista-locacoes {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.locacao-card {
+    border-left: 4px solid var(--borda);
+}
+
+.locacao-card.status-aguardando_entrega { border-left-color: #f59e0b; }
+.locacao-card.status-em_utilizacao { border-left-color: #2563eb; }
+.locacao-card.status-aguardando_devolucao { border-left-color: #dc2626; }
+.locacao-card.status-finalizada { border-left-color: #10b981; }
+.locacao-card.status-finalizada_irregular { border-left-color: #f97316; }
+.locacao-card.status-cancelada { border-left-color: #94a3b8; opacity: 0.85; }
+
+.locacao-card .registro-acoes {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.locacao-card .registro-acoes > * {
+    flex: 1 1 140px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.locacao-linha {
+    font-size: 14px;
+    margin-top: 6px;
+}
+
+.locacao-meta {
+    display: block;
+    margin-top: 6px;
+    color: var(--cinza);
+    font-size: 12px;
+}
+
+.locacao-etapa {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--fundo);
+    font-size: 13px;
+}
+
+.locacao-etapa.etapa-problema {
+    background: #fff7ed;
+    color: #9a3412;
+    font-weight: 600;
+}
+
+.selo-aguardando {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.selo-uso {
+    background: #dbeafe;
+    color: #1e40af;
+}
+
+.selo-cancelada {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+/* Comparação entrega × devolução */
+
+.locacao-detalhes {
+    margin-top: 10px;
+    overflow-x: auto;
+}
+
+.tabela-comparacao {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.tabela-comparacao th,
+.tabela-comparacao td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--borda);
+    text-align: left;
+    vertical-align: top;
+}
+
+.tabela-comparacao th {
+    background: var(--fundo);
+    font-size: 12px;
+}
+
+.tabela-comparacao .linha-ambiente {
+    font-weight: 700;
+    background: #eff6ff;
+}
+
+.tabela-comparacao .linha-problema-novo td {
+    background: #fff7ed;
+    color: #9a3412;
+    font-weight: 600;
+}
+
+/* Janela: nova locação */
+
+.escolha-espaco {
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    padding: 10px 12px;
+}
+
+.escolha-espaco legend {
+    padding: 0 4px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.campos-lado {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+/* Janela: vistoria de entrega / devolução */
+
+.secao-ambiente {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.secao-ambiente + .secao-ambiente {
+    margin-top: 16px;
+}
+
+.secao-ambiente h3 {
+    font-size: 16px;
+    color: var(--primaria);
+}
+
+.na-entrega {
+    color: #1d4ed8 !important;
+    font-weight: 600;
+}
+
+.confirma-chave {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    font-weight: 600;
+}
+
+/* Termo: só aparece na impressão */
+
+.termo-impressao {
+    display: none;
+}
+
+@media (max-width: 768px) {
+
+    .locacoes-indicadores {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .campos-lado {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media print {
+
+    body.imprimindo-termo * {
+        visibility: hidden;
+    }
+
+    body.imprimindo-termo .termo-impressao,
+    body.imprimindo-termo .termo-impressao * {
+        visibility: visible;
+    }
+
+    body.imprimindo-termo .termo-impressao {
+        display: block;
+        position: absolute;
+        inset: 0 auto auto 0;
+        width: 100%;
+        padding: 0;
+        color: #000;
+        font-size: 12px;
+    }
+
+    .termo-impressao h1 {
+        font-size: 18px;
+    }
+
+    .termo-impressao .termo-sub {
+        margin-bottom: 10px;
+    }
+
+    .termo-impressao dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 2px 12px;
+        margin-bottom: 10px;
+    }
+
+    .termo-impressao dt {
+        font-weight: 700;
+    }
+
+    .termo-impressao .tabela-comparacao th,
+    .termo-impressao .tabela-comparacao td {
+        border-bottom: 1px solid #999;
+        padding: 3px 6px;
+    }
+
+    .termo-declaracao {
+        margin-top: 12px;
+    }
+
+    .termo-assinaturas {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 40px;
+        margin: 50px 0 16px;
+        text-align: center;
+    }
+
+    .termo-assinaturas span {
+        display: block;
+        border-top: 1px solid #000;
+        margin-bottom: 4px;
+    }
+}

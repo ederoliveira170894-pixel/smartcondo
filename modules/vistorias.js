@@ -2351,10 +2351,28 @@ export async function iniciarVistorias(vinculo) {
 
     atualizarTudo();
 
+    // Espaços em utilização (módulo Locações, script 09).
+    // A limpeza não vê locações: o indicador fica "—".
+    async function carregarEspacosEmUso() {
+
+        if (vinculo.perfil === "limpeza") return;
+
+        const { data, error } = await supabase
+            .from("locacoes")
+            .select("id")
+            .eq("condominio_id", condominioId)
+            .eq("status", "em_utilizacao");
+
+        if (error || !moduloAtivo()) return;   // 09 ainda não rodado
+
+        elemento("ind-espacos-uso").textContent = String((data || []).length);
+    }
+
     await Promise.all([
         carregarVistorias(),
         carregarWhatsappAdministracao(),
-        carregarResponsavel()
+        carregarResponsavel(),
+        carregarEspacosEmUso()
     ]);
 
     if (!moduloAtivo()) return;

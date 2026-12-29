@@ -3,7 +3,8 @@
 -- SMARTCONDO - VERSÁTIL SISTEMAS
 -- 06: LIMPAR REGISTROS DE TESTE
 --
--- Apaga as vistorias de teste e as manutenções que elas abriram,
+-- Apaga as vistorias e locações de teste e as manutenções que
+-- elas abriram,
 -- para começar o uso real com o histórico zerado.
 --
 -- COMO USAR (2 vezes):
@@ -50,18 +51,25 @@ BEGIN
         RETURN;  -- modo de conferência: não apaga nada
     END IF;
 
-    -- 1. Vistorias (primeiro, pois apontam para as manutenções)
+    -- 1. Vistorias e locações (primeiro, pois apontam para as
+    --    manutenções). Locações só existem depois do script 09.
 
     DELETE FROM public.vistorias
     WHERE condominio_id = v_condominio;
 
-    -- 2. Manutenções abertas pelas vistorias
+    IF to_regclass('public.locacoes') IS NOT NULL THEN
+        EXECUTE 'DELETE FROM public.locacoes WHERE condominio_id = $1'
+        USING v_condominio;
+    END IF;
+
+    -- 2. Manutenções abertas pelas vistorias e pelas locações
     --    (o histórico de cada uma é apagado junto)
 
     DELETE FROM public.chamados
     WHERE condominio_id = v_condominio
     AND (
         titulo LIKE 'Vistoria: irregularidade em %'
+        OR titulo LIKE 'Locação: avaria em %'
         OR v_apagar_todas_manutencoes
     );
 
@@ -79,11 +87,24 @@ WHERE c.nome = 'Condominio de Testes'
 
 UNION ALL
 
-SELECT 'Manutenções abertas por vistorias', count(*)
+-- Locações (0 se o script 09 ainda não foi rodado)
+SELECT 'Locações', CASE
+    WHEN to_regclass('public.locacoes') IS NULL THEN 0
+    ELSE (xpath('/row/n/text()', query_to_xml(
+        'SELECT count(*) AS n FROM public.locacoes AS l
+         JOIN public.condominios AS c ON c.id = l.condominio_id
+         WHERE c.nome = ''Condominio de Testes''',
+        false, true, '')))[1]::text::bigint
+END
+
+UNION ALL
+
+SELECT 'Manutenções abertas por vistorias e locações', count(*)
 FROM public.chamados AS ch
 JOIN public.condominios AS c ON c.id = ch.condominio_id
 WHERE c.nome = 'Condominio de Testes'
-AND ch.titulo LIKE 'Vistoria: irregularidade em %'
+AND (ch.titulo LIKE 'Vistoria: irregularidade em %'
+     OR ch.titulo LIKE 'Locação: avaria em %')
 
 UNION ALL
 
@@ -91,4 +112,5 @@ SELECT 'Manutenções abertas à mão (só apagadas com TRUE)', count(*)
 FROM public.chamados AS ch
 JOIN public.condominios AS c ON c.id = ch.condominio_id
 WHERE c.nome = 'Condominio de Testes'
-AND ch.titulo NOT LIKE 'Vistoria: irregularidade em %';
+AND ch.titulo NOT LIKE 'Vistoria: irregularidade em %'
+AND ch.titulo NOT LIKE 'Locação: avaria em %';
