@@ -15,6 +15,10 @@
 --
 -- ATENÇÃO: o que for apagado não pode ser recuperado.
 -- Equipe, equipamentos e contatos do WhatsApp NÃO são apagados.
+--
+-- FOTOS DE TESTE (script 07): o Supabase não deixa apagar
+-- fotos por SQL. Apague pelo painel: Storage > vistorias-fotos
+-- > pasta do condomínio > selecionar > Delete.
 -- =========================================================
 
 DO $$

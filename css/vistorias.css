@@ -657,6 +657,162 @@
     font-style: italic;
 }
 
+/* FOTOS: escolha na janela da vistoria */
+
+.fotos-area {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+}
+
+.foto-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.btn-foto {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px dashed #2563eb;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.foto-input:focus-visible + .btn-foto {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.btn-foto.desativado {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.fotos-dica {
+    color: var(--cinza);
+    font-size: 12px;
+}
+
+.fotos-miniaturas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+}
+
+.fotos-miniaturas:empty {
+    display: none;
+}
+
+.fotos-miniaturas figure {
+    position: relative;
+    margin: 0;
+}
+
+.fotos-miniaturas img {
+    display: block;
+    width: 76px;
+    height: 76px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--borda);
+}
+
+.btn-remover-foto {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 50%;
+    background: #b91c1c;
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+/* FOTOS: histórico */
+
+.selo-fotos,
+.selo-fotos-falha {
+    display: inline-block;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.selo-fotos {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.selo-fotos-falha {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.registro-fotos {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.galeria-fotos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+    width: 100%;
+}
+
+.galeria-fotos figure {
+    margin: 0;
+}
+
+.galeria-fotos img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--borda);
+}
+
+.galeria-fotos figcaption {
+    margin-top: 2px;
+    color: var(--cinza);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.foto-falha {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    background: var(--fundo);
+    color: var(--cinza);
+    font-size: 12px;
+    text-align: center;
+}
+
 .aviso-pcd {
     padding: 10px;
     border-radius: 8px;

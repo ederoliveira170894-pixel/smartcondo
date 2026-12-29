@@ -6,6 +6,18 @@ import {
     obterChecklist
 } from "./vistorias-estrutura.js";
 
+import {
+    MAX_FOTOS_ITEM,
+    MAX_FOTOS_VISTORIA,
+    comprimirFoto,
+    guardarFotosLocais,
+    lerFotoLocal,
+    apagarFotosLocais,
+    enviarFoto,
+    criarLinksFotos,
+    caminhoFoto
+} from "./fotos-vistorias.js";
+
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // MÓDULO DE VISTORIAS - VISTORIAS DE ROTINA
 //
@@ -121,6 +133,34 @@ function descreverItem(i) {
     if (i.obs) texto += `: ${i.obs}`;
 
     return texto;
+}
+
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+// Quantidade de fotos guardadas no registro
+const contarFotos = itens =>
+    (itens || []).reduce((total, i) => total + (i.fotos?.length || 0), 0);
+
+// Motivo de uma foto recusada pelo armazenamento
+function mensagemErroFoto(error) {
+
+    const texto = `${error?.message || ""}`.toLowerCase();
+    const codigo = String(error?.status || error?.statusCode || "");
+
+    if (texto.includes("bucket not found")) {
+        return "pasta de fotos não encontrada: rode o script 07 no Supabase";
+    }
+
+    if (codigo === "403" || texto.includes("row-level") ||
+        texto.includes("unauthorized")) {
+        return "sem permissão para enviar fotos";
+    }
+
+    if (codigo === "413" || texto.includes("size")) {
+        return "foto grande demais";
+    }
+
+    return `erro no envio da foto (código ${codigo || "?"})`;
 }
 
 const vaiParaManutencao = i =>
@@ -393,6 +433,13 @@ export async function iniciarVistorias(vinculo) {
             linhas.push("", `Itens não verificados: ${naoVerificados}`);
         }
 
+        // As fotos são privadas: ficam no sistema, não vão no link
+        const fotos = contarFotos(r.itens);
+
+        if (fotos) {
+            linhas.push("", `Fotos: ${fotos} no SmartCondo (Vistorias > Histórico).`);
+        }
+
         linhas.push("", `Responsável: ${r.realizado_por_nome || "—"}`);
 
         if (r.observacao) {
@@ -462,6 +509,13 @@ export async function iniciarVistorias(vinculo) {
             linhas.push("", `Observação: ${item.observacao}`);
         }
 
+        const fotos = contarFotos(avarias);
+
+        if (fotos) {
+            linhas.push("", `Fotos: ${plural(fotos, "foto anexada", "fotos anexadas")} ` +
+                "à vistoria (ver em Vistorias > Histórico).");
+        }
+
         return {
             condominio_id: condominioId,
             titulo: cortar(`Vistoria: irregularidade em ${item.ambiente_nome}`, 150),
@@ -488,6 +542,53 @@ export async function iniciarVistorias(vinculo) {
             chamado_id: item.chamado_id || null,
             realizado_em: item.realizado_em
         };
+    }
+
+    // Envia as fotos ainda pendentes de um registro da fila.
+    // Devolve "rede" se a conexão caiu (tenta de novo depois).
+    // Foto recusada pelo armazenamento sai do registro e fica
+    // anotada no item como "não enviada": a vistoria é gravada.
+    // Motivo das fotos recusadas, por vistoria (para o aviso final)
+    const avisosFotos = new Map();
+
+    async function enviarFotosDoRegistro(item) {
+
+        for (const caminho of [...item.fotos_pendentes]) {
+
+            const { situacao, error } = await enviarFoto(caminho);
+
+            if (situacao === "rede") return "rede";
+
+            if (situacao === "erro") {
+
+                console.error("Erro ao enviar foto:", error);
+
+                item.aviso_fotos = mensagemErroFoto(error);
+
+                avisosFotos.set(item.id_local, item.aviso_fotos);
+
+                item.itens.forEach(i => {
+
+                    if (!i.fotos?.includes(caminho)) return;
+
+                    i.fotos = i.fotos.filter(c => c !== caminho);
+                    i.fotos_nao_enviadas = (i.fotos_nao_enviadas || 0) + 1;
+
+                    if (!i.fotos.length) delete i.fotos;
+                });
+            }
+
+            item.fotos_pendentes = item.fotos_pendentes
+                .filter(c => c !== caminho);
+
+            atualizarItemFila(item.id_local, {
+                itens: item.itens,
+                fotos_pendentes: item.fotos_pendentes,
+                aviso_fotos: item.aviso_fotos || null
+            });
+        }
+
+        return "ok";
     }
 
     let envioEmAndamento = null;
@@ -523,6 +624,19 @@ export async function iniciarVistorias(vinculo) {
                 .find(i => i.id_local === idLocal);
 
             if (!item) continue;
+
+            // 0. Envia as fotos (antes da vistoria, para o registro
+            //    nunca apontar para uma foto que não subiu)
+
+            if (item.fotos_pendentes?.length) {
+
+                const resultadoFotos = await enviarFotosDoRegistro(item);
+
+                if (resultadoFotos === "rede") {
+                    resultado.offline = true;
+                    break;
+                }
+            }
 
             // 1. Abre a manutenção (uma única vez por vistoria)
 
@@ -570,6 +684,8 @@ export async function iniciarVistorias(vinculo) {
             if (!error || error.code === "23505") {
 
                 removerItemFila(idLocal);
+
+                await apagarFotosLocais(item.fotos_locais || []);
 
                 resultado.enviados++;
 
@@ -950,11 +1066,35 @@ export async function iniciarVistorias(vinculo) {
             ul.className = "registro-itens";
 
             irregulares.forEach(i => {
-                ul.append(criarTexto("li", descreverItem(i),
-                    i.tipo === "faltando" ? "item-faltando" : ""));
+
+                const li = criarTexto("li", descreverItem(i),
+                    i.tipo === "faltando" ? "item-faltando" : "");
+
+                if (i.fotos?.length) {
+                    li.append(" ", criarTexto("span",
+                        `📷 ${plural(i.fotos.length, "foto", "fotos")}`, "selo-fotos"));
+                }
+
+                if (i.fotos_nao_enviadas) {
+                    li.append(" ", criarTexto("span",
+                        `${plural(i.fotos_nao_enviadas, "foto não enviada",
+                            "fotos não enviadas")}`, "selo-fotos-falha"));
+                }
+
+                ul.append(li);
             });
 
             card.append(ul);
+        }
+
+        const fotos = (r.itens || [])
+            .filter(i => i.status === "irregular" && i.fotos?.length)
+            .flatMap(i => i.fotos.map(caminho => ({ caminho, item: i.item })));
+
+        if (fotos.length) card.append(criarGaleria(fotos, Boolean(r.pendente)));
+
+        if (r.pendente && r.aviso_fotos) {
+            card.append(criarTexto("p", `Fotos: ${r.aviso_fotos}`, "registro-pendente"));
         }
 
         const naoVerificados = (r.itens || [])
@@ -986,6 +1126,115 @@ export async function iniciarVistorias(vinculo) {
         }
 
         return card;
+    }
+
+    // GALERIA DE FOTOS DE UM REGISTRO
+    // Fotos no servidor: link temporário (5 minutos), pedido só
+    // quando a pessoa toca em "Ver fotos". Fotos ainda na fila:
+    // lidas deste aparelho.
+
+    function criarGaleria(fotos, local) {
+
+        const bloco = document.createElement("div");
+        bloco.className = "registro-fotos";
+
+        const botao = criarTexto("button",
+            `Ver fotos (${fotos.length})`, "btn-secundario btn-ver-fotos");
+        botao.type = "button";
+
+        const galeria = document.createElement("div");
+        galeria.className = "galeria-fotos";
+        galeria.hidden = true;
+
+        const urlsLocais = [];
+
+        botao.addEventListener("click", async () => {
+
+            if (!galeria.hidden) {
+                galeria.hidden = true;
+                botao.textContent = `Ver fotos (${fotos.length})`;
+                return;
+            }
+
+            botao.disabled = true;
+            botao.textContent = "Carregando fotos...";
+
+            let links = [];
+            let falhou = false;
+
+            try {
+
+                if (local) {
+
+                    links = await Promise.all(fotos.map(async f => {
+                        const blob = await lerFotoLocal(f.caminho);
+                        if (!blob) return null;
+                        const url = URL.createObjectURL(blob);
+                        urlsLocais.push(url);
+                        return url;
+                    }));
+
+                } else {
+
+                    links = await criarLinksFotos(fotos.map(f => f.caminho));
+                }
+
+            } catch (error) {
+
+                console.error("Erro ao abrir fotos:", error);
+                falhou = true;
+            }
+
+            if (!botao.isConnected) return;
+
+            galeria.replaceChildren();
+
+            if (falhou) {
+
+                galeria.append(criarTexto("p",
+                    "Não foi possível abrir as fotos agora. Tente de novo.",
+                    "mensagem-erro"));
+
+            } else {
+
+                fotos.forEach((f, i) => {
+
+                    const figura = document.createElement("figure");
+
+                    if (links[i]) {
+
+                        const link = document.createElement("a");
+                        link.href = links[i];
+                        link.target = "_blank";
+                        link.rel = "noopener noreferrer";
+
+                        const img = document.createElement("img");
+                        img.src = links[i];
+                        img.alt = `Foto: ${f.item}`;
+                        img.loading = "lazy";
+
+                        link.append(img);
+                        figura.append(link);
+
+                    } else {
+
+                        figura.append(criarTexto("p", "Foto indisponível", "foto-falha"));
+                    }
+
+                    figura.append(criarTexto("figcaption", f.item));
+
+                    galeria.append(figura);
+                });
+            }
+
+            galeria.hidden = false;
+            botao.disabled = false;
+            botao.textContent = "Ocultar fotos";
+        });
+
+        bloco.append(botao, galeria);
+
+        return bloco;
     }
 
     filtroHistorico.addEventListener("change", () => {
@@ -1040,6 +1289,8 @@ export async function iniciarVistorias(vinculo) {
                     if (!confirm("Descartar este registro? Ele não será enviado.")) return;
 
                     removerItemFila(registro.id_local);
+
+                    apagarFotosLocais(registro.fotos_locais || []);
 
                     atualizarTudo();
                 });
@@ -1143,9 +1394,145 @@ export async function iniciarVistorias(vinculo) {
     let nomeResponsavel = null;
     let contadorCampos = 0;
 
-    const AVISO_FOTO =
-        "Foto indisponível nesta versão: o armazenamento de fotos ainda " +
-        "não foi configurado. Descreva a evidência na observação.";
+    // FOTOS ESCOLHIDAS NA JANELA (ainda não salvas)
+    // Cada área de fotos guarda: [{ blob, url }]
+
+    const fotosDaArea = new WeakMap();
+    let fotosEmPreparo = 0;
+
+    function totalFotosNaJanela() {
+
+        return [...dialogo.querySelectorAll(".fotos-area")]
+            .reduce((total, area) => total + (fotosDaArea.get(area)?.length || 0), 0);
+    }
+
+    function liberarFotosDaJanela() {
+
+        dialogo.querySelectorAll(".fotos-area").forEach(area => {
+            (fotosDaArea.get(area) || []).forEach(f => URL.revokeObjectURL(f.url));
+            fotosDaArea.set(area, []);
+        });
+    }
+
+    function desenharFotos(area) {
+
+        const fotos = fotosDaArea.get(area) || [];
+        const miniaturas = area.querySelector(".fotos-miniaturas");
+
+        miniaturas.replaceChildren(...fotos.map((foto, i) => {
+
+            const figura = document.createElement("figure");
+
+            const img = document.createElement("img");
+            img.src = foto.url;
+            img.alt = `Foto ${i + 1}`;
+
+            const remover = criarTexto("button", "×", "btn-remover-foto");
+            remover.type = "button";
+            remover.setAttribute("aria-label", `Remover foto ${i + 1}`);
+
+            remover.addEventListener("click", () => {
+                URL.revokeObjectURL(foto.url);
+                fotos.splice(i, 1);
+                desenharFotos(area);
+            });
+
+            figura.append(img, remover);
+
+            return figura;
+        }));
+
+        const cheio = fotos.length >= MAX_FOTOS_ITEM;
+
+        area.querySelector(".btn-foto").classList.toggle("desativado", cheio);
+        area.querySelector(".foto-input").disabled = cheio;
+
+        area.querySelector(".fotos-dica").textContent = cheio
+            ? `Limite de ${MAX_FOTOS_ITEM} fotos neste item.`
+            : `Opcional · até ${MAX_FOTOS_ITEM} fotos por item`;
+    }
+
+    function criarAreaFotos(descricao) {
+
+        const area = document.createElement("div");
+        area.className = "fotos-area";
+
+        fotosDaArea.set(area, []);
+
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/*";
+        input.multiple = true;
+        input.className = "foto-input";
+        input.id = novoId("foto");
+
+        const botao = document.createElement("label");
+        botao.className = "btn-foto";
+        botao.htmlFor = input.id;
+        botao.textContent = "📷 Adicionar foto";
+        botao.setAttribute("aria-label", `Adicionar foto: ${descricao}`);
+
+        const miniaturas = document.createElement("div");
+        miniaturas.className = "fotos-miniaturas";
+
+        const dica = criarTexto("small", "", "fotos-dica");
+
+        input.addEventListener("change", async evento => {
+
+            // Não deixa a mudança marcar o item de novo
+            evento.stopPropagation();
+
+            const arquivos = [...input.files];
+            input.value = "";
+
+            const fotos = fotosDaArea.get(area);
+
+            for (const arquivo of arquivos) {
+
+                if (fotos.length >= MAX_FOTOS_ITEM) break;
+
+                if (totalFotosNaJanela() >= MAX_FOTOS_VISTORIA) {
+                    avisoErro(`Limite de ${MAX_FOTOS_VISTORIA} fotos por vistoria.`);
+                    break;
+                }
+
+                fotosEmPreparo++;
+                dica.textContent = "Preparando foto...";
+
+                try {
+
+                    const blob = await comprimirFoto(arquivo);
+
+                    // Janela fechada enquanto preparava
+                    if (!area.isConnected) return;
+
+                    fotos.push({ blob, url: URL.createObjectURL(blob) });
+
+                } catch (error) {
+
+                    console.warn("Foto recusada:", error);
+                    avisoErro(error.message || "Não foi possível usar esta foto.");
+
+                } finally {
+
+                    fotosEmPreparo--;
+                }
+            }
+
+            if (area.isConnected) desenharFotos(area);
+        });
+
+        area.append(input, botao, dica, miniaturas);
+
+        desenharFotos(area);
+
+        return area;
+    }
+
+    function fotosDe(elemento) {
+
+        return fotosDaArea.get(elemento.querySelector(".fotos-area")) || [];
+    }
 
     const AVISO_PCD =
         "Equipamento de acessibilidade: registre apenas a condição " +
@@ -1302,7 +1689,7 @@ export async function iniciarVistorias(vinculo) {
             detalhes.append(criarTexto("p", AVISO_PCD, "aviso-pcd so-avaria"));
         }
 
-        detalhes.append(criarTexto("p", AVISO_FOTO, "foto-indisponivel"));
+        detalhes.append(criarAreaFotos(item.nome));
 
         grupo.append(info, opcoes, detalhes);
 
@@ -1351,6 +1738,7 @@ export async function iniciarVistorias(vinculo) {
         remover.type = "button";
 
         remover.addEventListener("click", () => {
+            fotosDe(bloco).forEach(f => URL.revokeObjectURL(f.url));
             bloco.remove();
             atualizarOcorrencias();
         });
@@ -1396,7 +1784,7 @@ export async function iniciarVistorias(vinculo) {
             campo("Item / equipamento", nome),
             campo("Situação", tipo),
             campo("Observação", obs),
-            criarTexto("p", AVISO_FOTO, "foto-indisponivel")
+            criarAreaFotos("ocorrência")
         );
 
         return bloco;
@@ -1443,7 +1831,8 @@ export async function iniciarVistorias(vinculo) {
             li,
             item: vistoriaAtual.checklist[li.dataset.indice],
             valor: li.querySelector(".check-opcoes input:checked")?.value || null,
-            obs: li.querySelector(".check-obs").value.trim()
+            obs: li.querySelector(".check-obs").value.trim(),
+            fotos: fotosDe(li)
         }));
     }
 
@@ -1453,7 +1842,8 @@ export async function iniciarVistorias(vinculo) {
             bloco,
             nome: bloco.querySelector(".oc-nome").value.trim(),
             tipo: bloco.querySelector(".oc-tipo").value,
-            obs: bloco.querySelector(".oc-obs").value.trim()
+            obs: bloco.querySelector(".oc-obs").value.trim(),
+            fotos: fotosDe(bloco)
         }));
     }
 
@@ -1512,6 +1902,39 @@ export async function iniciarVistorias(vinculo) {
         });
 
         return itens;
+    }
+
+    // Dá a cada foto escolhida o seu caminho no armazenamento e
+    // anota esses caminhos no item correspondente.
+    // Fotos de itens marcados OK / não verificado são ignoradas.
+    function anexarFotos(itens, respostas, ocorrencias, idLocal) {
+
+        const origens = [
+            ...respostas.map(r => r.fotos),
+            ...ocorrencias.map(o => o.fotos)
+        ];
+
+        const fotos = [];
+
+        itens.forEach((registro, posicao) => {
+
+            if (registro.status !== "irregular") return;
+
+            const escolhidas = origens[posicao] || [];
+
+            if (!escolhidas.length) return;
+
+            registro.fotos = escolhidas.map((foto, n) => {
+
+                const caminho = caminhoFoto(condominioId, idLocal, posicao, n + 1);
+
+                fotos.push({ caminho, blob: foto.blob });
+
+                return caminho;
+            });
+        });
+
+        return fotos;
     }
 
     function atualizarBlocoIrregular() {
@@ -1601,6 +2024,8 @@ export async function iniciarVistorias(vinculo) {
 
         vistoriaAtual = null;
 
+        liberarFotosDaJanela();
+
         if (dialogo.open) dialogo.close();
 
         return true;
@@ -1677,7 +2102,16 @@ export async function iniciarVistorias(vinculo) {
             return;
         }
 
+        if (fotosEmPreparo > 0) {
+            avisoErro("Aguarde: ainda estou preparando as fotos.");
+            return;
+        }
+
+        const idLocal = gerarId();
+
         const itens = montarItens(respostas, ocorrencias);
+
+        const fotos = anexarFotos(itens, respostas, ocorrencias, idLocal);
 
         if (itens.length > MAX_ITENS) {
             avisoErro(`Limite de ${MAX_ITENS} itens por vistoria atingido.`);
@@ -1714,9 +2148,13 @@ export async function iniciarVistorias(vinculo) {
 
         const agora = new Date().toISOString();
 
+        const caminhosFotos = fotos.map(f => f.caminho);
+
         const registro = {
             tipo: "vistoria",
-            id_local: gerarId(),
+            id_local: idLocal,
+            fotos_locais: caminhosFotos,
+            fotos_pendentes: caminhosFotos,
             descricao: `Vistoria: ${ambiente.nome} (${andar.nome})`,
             criado_em: agora,
             realizado_em: agora,
@@ -1734,12 +2172,46 @@ export async function iniciarVistorias(vinculo) {
         };
 
         // 1. Guarda neste aparelho antes de qualquer envio
+        //    (primeiro as fotos, depois a vistoria)
+
+        const botaoSalvar = elemento("btn-salvar-vistoria");
+
+        if (fotos.length) {
+
+            botaoSalvar.disabled = true;
+
+            try {
+
+                await guardarFotosLocais(fotos);
+
+            } catch (error) {
+
+                console.error("Erro ao guardar fotos:", error);
+
+                botaoSalvar.disabled = false;
+
+                avisoErro("Não foi possível guardar as fotos neste aparelho " +
+                    "(memória cheia ou bloqueada). Remova as fotos e salve de novo.");
+
+                return;
+            }
+
+            // Janela fechada enquanto guardava
+            if (!vistoriaAtual) {
+                apagarFotosLocais(caminhosFotos);
+                return;
+            }
+        }
 
         const fila = lerFilaSincronizacao(condominioId);
 
         fila.push(registro);
 
         if (!gravarFila(condominioId, fila)) {
+
+            apagarFotosLocais(caminhosFotos);
+
+            botaoSalvar.disabled = false;
 
             avisoErro("Não foi possível guardar a vistoria neste aparelho " +
                 "(memória do navegador cheia ou bloqueada).");
@@ -1784,6 +2256,22 @@ export async function iniciarVistorias(vinculo) {
             texto += partes.length
                 ? `: ${partes.join(", ")}.`
                 : ": tudo OK.";
+
+            const fotosGravadas = contarFotos(gravado.itens);
+
+            if (fotosGravadas) {
+                texto += ` ${plural(fotosGravadas, "foto enviada", "fotos enviadas")}.`;
+            }
+
+            const fotosFalha = (gravado.itens || [])
+                .reduce((t, i) => t + (i.fotos_nao_enviadas || 0), 0);
+
+            if (fotosFalha) {
+                texto += ` Atenção: ${plural(fotosFalha, "foto não enviada",
+                    "fotos não enviadas")}` +
+                    (avisosFotos.get(registro.id_local)
+                        ? ` (${avisosFotos.get(registro.id_local)}).` : ".");
+            }
 
             if (gravado.chamado_id) {
                 texto += " Manutenção aberta em Manutenções.";
