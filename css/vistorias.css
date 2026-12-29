@@ -558,6 +558,189 @@
     color: white;
 }
 
+/* Itens com 4 resultados (OK / Avaria / Faltando / Não verificado) */
+
+.check-opcoes.opcoes-4 {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.check-opcoes span {
+    padding: 4px;
+    text-align: center;
+    line-height: 1.2;
+}
+
+.opcao-avaria input:checked + span {
+    background: #f97316;
+    border-color: #f97316;
+    color: white;
+}
+
+.opcao-faltando input:checked + span {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: white;
+}
+
+.check-info {
+    clear: both;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--cinza);
+    font-size: 12px;
+}
+
+.check-info small {
+    font-size: 12px;
+}
+
+.check-qtd {
+    color: var(--texto);
+    font-weight: 600;
+}
+
+.selo-confirmar {
+    display: inline-block;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.check-prioritario {
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+.check-detalhes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.check-extra {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--fundo);
+    font-size: 13px;
+}
+
+.check-extra p,
+.check-extra > label:not(.check-linha) {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.check-extra .check-linha {
+    min-height: 36px;
+    font-weight: 500;
+}
+
+.codigo-erro {
+    width: 100%;
+    font: inherit;
+    font-size: 16px;
+    padding: 9px 11px;
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+}
+
+.foto-indisponivel {
+    color: var(--cinza);
+    font-size: 12px;
+    font-style: italic;
+}
+
+.aviso-pcd {
+    padding: 10px;
+    border-radius: 8px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.vistoria-responsavel {
+    margin-top: 6px;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.vistoria-aviso-ambiente {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+/* OCORRÊNCIAS ADICIONAIS */
+
+.ocorrencias {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px solid var(--borda);
+}
+
+.ocorrencias h3 {
+    font-size: 15px;
+    color: var(--primaria);
+}
+
+.ocorrencias-ajuda {
+    color: var(--cinza);
+    font-size: 12px;
+}
+
+.lista-ocorrencias {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ocorrencia {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #fdba74;
+    border-left: 4px solid #f97316;
+    border-radius: 8px;
+}
+
+.ocorrencia-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.ocorrencia-topo .btn-secundario,
+#btn-add-ocorrencia {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 13px;
+}
+
+#btn-add-ocorrencia {
+    align-self: flex-start;
+}
+
+.registro-itens .item-faltando {
+    color: #b91c1c;
+}
+
 .check-obs {
     width: 100%;
     font: inherit;

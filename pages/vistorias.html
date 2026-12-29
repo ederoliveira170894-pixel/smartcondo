@@ -257,6 +257,7 @@
                 <div>
                     <h2 id="vistoria-titulo">Vistoria</h2>
                     <p id="vistoria-subtitulo"></p>
+                    <p id="vistoria-responsavel" class="vistoria-responsavel"></p>
                 </div>
 
                 <button type="button"
@@ -268,8 +269,10 @@
 
             <div class="dialogo-corpo">
 
+                <p id="vistoria-aviso-ambiente" class="vistoria-aviso-ambiente" hidden></p>
+
                 <div class="checklist-topo">
-                    <p>Marque cada item.</p>
+                    <p>Marque o resultado de cada item.</p>
                     <button type="button"
                         id="btn-todos-ok"
                         class="btn-secundario">
@@ -279,6 +282,26 @@
 
                 <ol id="vistoria-itens" class="checklist"></ol>
 
+                <!-- Várias ocorrências na mesma vistoria -->
+                <section class="ocorrencias" aria-labelledby="titulo-ocorrencias">
+
+                    <h3 id="titulo-ocorrencias">Ocorrências adicionais</h3>
+
+                    <p class="ocorrencias-ajuda">
+                        Use para registrar um item ou equipamento específico
+                        que não está na lista (ex.: uma esteira com defeito).
+                    </p>
+
+                    <div id="lista-ocorrencias" class="lista-ocorrencias"></div>
+
+                    <button type="button"
+                        id="btn-add-ocorrencia"
+                        class="btn-secundario">
+                        + Registrar outra ocorrência
+                    </button>
+
+                </section>
+
                 <section id="vistoria-irregular" class="vistoria-irregular" hidden>
 
                     <label class="check-linha">
@@ -286,10 +309,20 @@
                         Irregularidade urgente
                     </label>
 
-                    <label class="check-linha">
+                    <p id="aviso-urgente-pcd" class="aviso-pcd" hidden>
+                        Falha em equipamento de acessibilidade: marcada
+                        como urgente automaticamente.
+                    </p>
+
+                    <label id="linha-abrir-chamado" class="check-linha">
                         <input type="checkbox" id="vistoria-abrir-chamado" checked>
-                        Abrir manutenção com as irregularidades
+                        Abrir manutenção com as avarias
                     </label>
+
+                    <p class="ocorrencias-ajuda">
+                        Itens faltando ficam registrados na vistoria e no
+                        aviso à administração, sem abrir manutenção.
+                    </p>
 
                 </section>
 
@@ -318,7 +351,7 @@
                 <button type="submit"
                     id="btn-salvar-vistoria"
                     class="btn-primario">
-                    Salvar vistoria
+                    Encerrar e salvar
                 </button>
 
             </footer>

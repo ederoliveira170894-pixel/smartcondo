@@ -80,6 +80,52 @@ const cortar = (texto, limite) =>
 const contarIrregulares = itens =>
     (itens || []).filter(i => i.status === "irregular").length;
 
+// RESULTADOS DE CADA ITEM DO CHECKLIST
+// No banco, "avaria" e "faltando" são gravados como status
+// "irregular" + campo "tipo" (o banco conta as irregularidades
+// pelo status). "Não verificado" usa o status "na".
+
+export const SINTOMAS_AC = [
+    "Indicador de manutenção aceso",
+    "Suspeita de falta de gás",
+    "Vazamento ou gotejamento",
+    "Possível problema no dreno",
+    "Falha de refrigeração",
+    "Ruído anormal"
+];
+
+function rotuloSituacao(i) {
+
+    if (i.status === "ok") return "OK";
+    if (i.status === "na") return "Não verificado";
+    if (i.tipo === "faltando") return "Faltando";
+    if (i.tipo === "avaria") return "Avaria / irregularidade";
+
+    return "Irregular";  // registros anteriores
+}
+
+// Texto de um item irregular (histórico, manutenção e WhatsApp)
+function descreverItem(i) {
+
+    let texto = `${i.item} (${rotuloSituacao(i)})`;
+
+    const extras = [];
+
+    if (i.ac?.codigo) extras.push(`código exibido: ${i.ac.codigo}`);
+    if (i.ac?.sintomas?.length) extras.push(i.ac.sintomas.join(", ").toLowerCase());
+    if (i.luz_amarela) extras.push("luz amarela acesa no quadro");
+    if (i.acessibilidade) extras.push("acessibilidade - prioritário");
+
+    if (extras.length) texto += ` [${extras.join("; ")}]`;
+
+    if (i.obs) texto += `: ${i.obs}`;
+
+    return texto;
+}
+
+const vaiParaManutencao = i =>
+    i.status === "irregular" && i.tipo !== "faltando";
+
 // Falha de conexão (sem código do banco): tentar de novo depois
 function erroDeRede(error) {
 
@@ -338,9 +384,16 @@ export async function iniciarVistorias(vinculo) {
 
         (r.itens || [])
             .filter(i => i.status === "irregular")
-            .forEach(i => {
-                linhas.push(`- ${i.item}${i.obs ? `: ${i.obs}` : ""}`);
-            });
+            .forEach(i => linhas.push(`- ${descreverItem(i)}`));
+
+        const naoVerificados = (r.itens || [])
+            .filter(i => i.status === "na").length;
+
+        if (naoVerificados) {
+            linhas.push("", `Itens não verificados: ${naoVerificados}`);
+        }
+
+        linhas.push("", `Responsável: ${r.realizado_por_nome || "—"}`);
 
         if (r.observacao) {
             linhas.push("", `Obs.: ${cortar(r.observacao, 500)}`);
@@ -388,16 +441,22 @@ export async function iniciarVistorias(vinculo) {
 
     function montarChamado(item) {
 
-        const irregulares = item.itens.filter(i => i.status === "irregular");
+        // Somente avarias/irregularidades (itens faltando não
+        // são serviço de manutenção: ficam na vistoria e no WhatsApp)
+        const avarias = item.itens.filter(vaiParaManutencao);
 
         const linhas = [
-            `Irregularidades encontradas na vistoria de rotina ` +
+            `Avarias / irregularidades encontradas na vistoria de rotina ` +
             `(${formatarData(item.realizado_em)}):`,
             "",
-            ...irregulares.map(i =>
-                `- ${i.item}${i.obs ? `: ${i.obs}` : ""}`
-            )
+            ...avarias.map(i => `- ${descreverItem(i)}`)
         ];
+
+        if (avarias.some(i => i.acessibilidade)) {
+            linhas.push("",
+                "Equipamento de acessibilidade: encaminhar ao responsável " +
+                "técnico. Não improvisar testes ou reparos.");
+        }
 
         if (item.observacao) {
             linhas.push("", `Observação: ${item.observacao}`);
@@ -468,7 +527,7 @@ export async function iniciarVistorias(vinculo) {
             // 1. Abre a manutenção (uma única vez por vistoria)
 
             if (item.abrir_chamado && !item.chamado_id &&
-                contarIrregulares(item.itens) > 0) {
+                item.itens.some(vaiParaManutencao)) {
 
                 const { data, error } = await supabase
                     .from("chamados")
@@ -891,11 +950,21 @@ export async function iniciarVistorias(vinculo) {
             ul.className = "registro-itens";
 
             irregulares.forEach(i => {
-                ul.append(criarTexto("li",
-                    `${i.item}${i.obs ? `: ${i.obs}` : ""}`));
+                ul.append(criarTexto("li", descreverItem(i),
+                    i.tipo === "faltando" ? "item-faltando" : ""));
             });
 
             card.append(ul);
+        }
+
+        const naoVerificados = (r.itens || [])
+            .filter(i => i.status === "na").length;
+
+        if (naoVerificados) {
+            card.append(criarTexto("p",
+                `${naoVerificados} ${naoVerificados === 1
+                    ? "item não verificado" : "itens não verificados"}`,
+                "registro-obs"));
         }
 
         if (r.observacao) {
@@ -1058,30 +1127,107 @@ export async function iniciarVistorias(vinculo) {
     const dialogo = elemento("dialogo-vistoria");
     const formVistoria = elemento("form-vistoria");
     const listaItens = elemento("vistoria-itens");
+    const listaOcorrencias = elemento("lista-ocorrencias");
+    const botaoOcorrencia = elemento("btn-add-ocorrencia");
     const blocoIrregular = elemento("vistoria-irregular");
+    const campoUrgente = elemento("vistoria-urgente");
+    const campoAbrirChamado = elemento("vistoria-abrir-chamado");
     const mensagemVistoria = elemento("mensagem-vistoria");
 
-    let vistoriaAtual = null;
+    // Limites da tabela vistorias (05_vistorias.sql):
+    // até 40 itens e 20.000 bytes no checklist
+    const MAX_ITENS = 40;
+    const MAX_BYTES = 19000;
 
-    const OPCOES = [
-        ["ok", "OK"],
-        ["irregular", "Irregular"],
-        ["na", "N/A"]
-    ];
+    let vistoriaAtual = null;      // { andar, ambiente, checklist }
+    let nomeResponsavel = null;
+    let contadorCampos = 0;
 
-    function criarItemChecklist(texto, indice) {
+    const AVISO_FOTO =
+        "Foto indisponível nesta versão: o armazenamento de fotos ainda " +
+        "não foi configurado. Descreva a evidência na observação.";
+
+    const AVISO_PCD =
+        "Equipamento de acessibilidade: registre apenas a condição " +
+        "observada, sem testes além do procedimento autorizado e sem " +
+        "reparo improvisado. A falha é tratada como urgente: encaminhe " +
+        "ao responsável técnico e comunique a administração.";
+
+    // Resultados possíveis de cada item
+    const RESULTADOS = {
+        ok: "OK",
+        avaria: "Avaria / irregular",
+        faltando: "Faltando",
+        na: "Não verificado"
+    };
+
+    function novoId(prefixo) {
+
+        contadorCampos++;
+
+        return `${prefixo}-${contadorCampos}`;
+    }
+
+    function criarCheckbox(texto, classe, valor) {
+
+        const label = document.createElement("label");
+        label.className = "check-linha";
+
+        const caixa = document.createElement("input");
+        caixa.type = "checkbox";
+        caixa.className = classe;
+        if (valor) caixa.value = valor;
+
+        label.append(caixa, criarTexto("span", texto));
+
+        return label;
+    }
+
+    function criarItemChecklist(item, indice) {
 
         const li = document.createElement("li");
         li.className = "check-item";
+        li.dataset.indice = indice;
+        li.dataset.item = item.id;
 
         const grupo = document.createElement("fieldset");
 
-        grupo.append(criarTexto("legend", texto));
+        grupo.append(criarTexto("legend", item.nome));
+
+        // Quantidade e o que verificar
+
+        const info = document.createElement("div");
+        info.className = "check-info";
+
+        if (item.qtd) {
+
+            const qtd = criarTexto("small", `Qtd.: ${item.qtd}`, "check-qtd");
+
+            if (item.confirmar) {
+                qtd.append(" ", criarTexto("span", "a confirmar", "selo-confirmar"));
+            }
+
+            info.append(qtd);
+        }
+
+        if (item.detalhe) info.append(criarTexto("small", item.detalhe));
+
+        if (item.verificar) info.append(criarTexto("small", item.verificar));
+
+        if (item.acessibilidade) {
+            info.append(criarTexto("small", "Acessibilidade: falha é prioritária",
+                "check-prioritario"));
+        }
+
+        // Opções de resultado
+
+        const valores = ["ok", "avaria",
+            ...(item.faltando ? ["faltando"] : []), "na"];
 
         const opcoes = document.createElement("div");
-        opcoes.className = "check-opcoes";
+        opcoes.className = `check-opcoes opcoes-${valores.length}`;
 
-        OPCOES.forEach(([valor, rotulo]) => {
+        valores.forEach(valor => {
 
             const label = document.createElement("label");
             label.className = `opcao-${valor}`;
@@ -1091,59 +1237,319 @@ export async function iniciarVistorias(vinculo) {
             radio.name = `item-${indice}`;
             radio.value = valor;
 
-            label.append(radio, criarTexto("span", rotulo));
+            label.append(radio, criarTexto("span",
+                item.rotulos?.[valor] || RESULTADOS[valor]));
 
             opcoes.append(label);
         });
+
+        // Detalhes (aparecem em avaria ou faltando)
+
+        const detalhes = document.createElement("div");
+        detalhes.className = "check-detalhes";
+        detalhes.hidden = true;
 
         const obs = document.createElement("textarea");
         obs.className = "check-obs";
         obs.rows = 2;
         obs.maxLength = 300;
-        obs.placeholder = "Descreva a irregularidade";
-        obs.setAttribute("aria-label", `Irregularidade: ${texto}`);
-        obs.hidden = true;
+        obs.setAttribute("aria-label", `Observação: ${item.nome}`);
 
-        grupo.append(opcoes, obs);
+        detalhes.append(obs);
 
-        grupo.addEventListener("change", () => {
+        if (item.tipo === "ac") {
 
-            const irregular =
-                grupo.querySelector("input:checked")?.value === "irregular";
+            const ac = document.createElement("div");
+            ac.className = "check-extra so-avaria";
 
-            obs.hidden = !irregular;
+            ac.append(criarTexto("p", "Marque o que foi observado no aparelho:"));
 
-            li.classList.toggle("marcado",
-                Boolean(grupo.querySelector("input:checked")));
+            SINTOMAS_AC.forEach(sintoma => {
+                ac.append(criarCheckbox(sintoma, "sintoma-ac", sintoma));
+            });
 
-            atualizarBlocoIrregular();
-        });
+            const idCodigo = novoId("codigo-erro");
+
+            const rotulo = criarTexto("label",
+                "Código de erro (somente se exibido no aparelho)");
+            rotulo.htmlFor = idCodigo;
+
+            const codigo = document.createElement("input");
+            codigo.type = "text";
+            codigo.id = idCodigo;
+            codigo.className = "codigo-erro";
+            codigo.maxLength = 30;
+            codigo.autocomplete = "off";
+            codigo.placeholder = "Deixe vazio se não houver código";
+
+            ac.append(rotulo, codigo);
+
+            detalhes.append(ac);
+        }
+
+        if (item.tipo === "aquecedor") {
+
+            const aquecedor = document.createElement("div");
+            aquecedor.className = "check-extra so-avaria";
+
+            aquecedor.append(criarCheckbox(
+                "Luz amarela acesa no quadro", "luz-amarela"));
+
+            detalhes.append(aquecedor);
+        }
+
+        if (item.acessibilidade) {
+            detalhes.append(criarTexto("p", AVISO_PCD, "aviso-pcd so-avaria"));
+        }
+
+        detalhes.append(criarTexto("p", AVISO_FOTO, "foto-indisponivel"));
+
+        grupo.append(info, opcoes, detalhes);
+
+        grupo.addEventListener("change", () => atualizarItem(li));
 
         li.append(grupo);
 
         return li;
     }
 
-    function lerRespostas() {
+    function atualizarItem(li) {
+
+        const valor =
+            li.querySelector(".check-opcoes input:checked")?.value || "";
+
+        li.dataset.resultado = valor;
+        li.classList.toggle("marcado", Boolean(valor));
+
+        li.querySelector(".check-detalhes").hidden =
+            valor !== "avaria" && valor !== "faltando";
+
+        li.querySelectorAll(".so-avaria").forEach(parte => {
+            parte.hidden = valor !== "avaria";
+        });
+
+        const item = vistoriaAtual?.checklist[li.dataset.indice];
+
+        li.querySelector(".check-obs").placeholder = valor === "faltando"
+            ? "O que está faltando? (ex.: 1 cadeira marrom)"
+            : item?.placeholder || "Descreva a avaria ou irregularidade";
+
+        atualizarBlocoIrregular();
+    }
+
+    // OCORRÊNCIAS ADICIONAIS (várias na mesma vistoria)
+
+    function criarOcorrencia() {
+
+        const bloco = document.createElement("div");
+        bloco.className = "ocorrencia";
+
+        const topo = document.createElement("div");
+        topo.className = "ocorrencia-topo";
+
+        const remover = criarTexto("button", "Remover", "btn-secundario");
+        remover.type = "button";
+
+        remover.addEventListener("click", () => {
+            bloco.remove();
+            atualizarOcorrencias();
+        });
+
+        topo.append(criarTexto("strong", "Ocorrência", "ocorrencia-titulo"), remover);
+
+        const campo = (rotuloTexto, controle) => {
+
+            const div = document.createElement("div");
+            div.className = "campo";
+
+            controle.id = novoId("ocorrencia");
+
+            const rotulo = criarTexto("label", rotuloTexto);
+            rotulo.htmlFor = controle.id;
+
+            div.append(rotulo, controle);
+
+            return div;
+        };
+
+        const nome = document.createElement("input");
+        nome.type = "text";
+        nome.className = "oc-nome";
+        nome.maxLength = 80;
+        nome.placeholder = "Ex.: Esteira, cadeira, luminária";
+
+        const tipo = document.createElement("select");
+        tipo.className = "oc-tipo";
+        tipo.append(
+            new Option("Avaria / defeito", "avaria"),
+            new Option("Faltando", "faltando")
+        );
+
+        const obs = document.createElement("textarea");
+        obs.className = "oc-obs";
+        obs.rows = 2;
+        obs.maxLength = 300;
+        obs.placeholder = "Tipo de problema e observações";
+
+        bloco.append(
+            topo,
+            campo("Item / equipamento", nome),
+            campo("Situação", tipo),
+            campo("Observação", obs),
+            criarTexto("p", AVISO_FOTO, "foto-indisponivel")
+        );
+
+        return bloco;
+    }
+
+    function atualizarOcorrencias() {
+
+        const blocos = [...listaOcorrencias.querySelectorAll(".ocorrencia")];
+
+        blocos.forEach((bloco, i) => {
+            bloco.querySelector(".ocorrencia-titulo")
+                .textContent = `Ocorrência ${i + 1}`;
+        });
+
+        const total = (vistoriaAtual?.checklist.length || 0) + blocos.length;
+
+        botaoOcorrencia.disabled = total >= MAX_ITENS;
+
+        atualizarBlocoIrregular();
+    }
+
+    botaoOcorrencia.addEventListener("click", () => {
+
+        if (botaoOcorrencia.disabled) return;
+
+        const bloco = criarOcorrencia();
+
+        listaOcorrencias.append(bloco);
+
+        atualizarOcorrencias();
+
+        bloco.querySelector(".oc-nome").focus();
+    });
+
+    listaOcorrencias.addEventListener("change", atualizarBlocoIrregular);
+
+    // LEITURA DAS RESPOSTAS
+
+    function lerChecklist() {
+
+        if (!vistoriaAtual) return [];
 
         return [...listaItens.querySelectorAll(".check-item")].map(li => ({
-            item: li.querySelector("legend").textContent,
-            status: li.querySelector("input:checked")?.value || null,
+            li,
+            item: vistoriaAtual.checklist[li.dataset.indice],
+            valor: li.querySelector(".check-opcoes input:checked")?.value || null,
             obs: li.querySelector(".check-obs").value.trim()
         }));
     }
 
+    function lerOcorrencias() {
+
+        return [...listaOcorrencias.querySelectorAll(".ocorrencia")].map(bloco => ({
+            bloco,
+            nome: bloco.querySelector(".oc-nome").value.trim(),
+            tipo: bloco.querySelector(".oc-tipo").value,
+            obs: bloco.querySelector(".oc-obs").value.trim()
+        }));
+    }
+
+    // Monta os itens no formato gravado em vistorias.itens
+    function montarItens(respostas, ocorrencias) {
+
+        const itens = respostas.map(({ li, item, valor, obs }) => {
+
+            const registro = { id: item.id, item: item.nome };
+
+            if (valor === "ok" || valor === "na") {
+                registro.status = valor;
+                return registro;
+            }
+
+            registro.status = "irregular";
+            registro.tipo = valor;
+            registro.obs = obs;
+
+            if (valor === "avaria") {
+
+                if (item.tipo === "ac") {
+
+                    const sintomas = [...li.querySelectorAll(".sintoma-ac:checked")]
+                        .map(caixa => caixa.value);
+
+                    const codigo = li.querySelector(".codigo-erro").value.trim();
+
+                    if (sintomas.length || codigo) {
+                        registro.ac = {};
+                        if (codigo) registro.ac.codigo = codigo;
+                        if (sintomas.length) registro.ac.sintomas = sintomas;
+                    }
+                }
+
+                if (item.tipo === "aquecedor" &&
+                    li.querySelector(".luz-amarela").checked) {
+                    registro.luz_amarela = true;
+                }
+
+                if (item.acessibilidade) registro.acessibilidade = true;
+            }
+
+            return registro;
+        });
+
+        ocorrencias.forEach(o => {
+            itens.push({
+                id: "ocorrencia",
+                item: o.nome,
+                status: "irregular",
+                tipo: o.tipo,
+                obs: o.obs,
+                ocorrencia: true
+            });
+        });
+
+        return itens;
+    }
+
     function atualizarBlocoIrregular() {
 
-        blocoIrregular.hidden =
-            !lerRespostas().some(r => r.status === "irregular");
+        const respostas = lerChecklist();
+        const ocorrencias = lerOcorrencias();
+
+        const temAvaria =
+            respostas.some(r => r.valor === "avaria") ||
+            ocorrencias.some(o => o.tipo === "avaria");
+
+        const temIrregular = temAvaria ||
+            respostas.some(r => r.valor === "faltando") ||
+            ocorrencias.length > 0;
+
+        const falhaPcd = respostas.some(
+            r => r.valor === "avaria" && r.item.acessibilidade
+        );
+
+        blocoIrregular.hidden = !temIrregular;
+
+        // Itens faltando não viram manutenção
+        elemento("linha-abrir-chamado").hidden = !temAvaria;
+
+        // Falha de acessibilidade é sempre urgente
+        campoUrgente.disabled = falhaPcd;
+        if (falhaPcd) campoUrgente.checked = true;
+
+        elemento("aviso-urgente-pcd").hidden = !falhaPcd;
     }
+
+    // ABRIR E FECHAR A JANELA
 
     function abrirVistoria(andar, ambiente) {
 
         if (!podeRegistrar) return;
 
-        vistoriaAtual = { andar, ambiente };
+        vistoriaAtual = { andar, ambiente, checklist: obterChecklist(ambiente) };
 
         formVistoria.reset();
 
@@ -1154,23 +1560,39 @@ export async function iniciarVistorias(vinculo) {
         elemento("vistoria-subtitulo").textContent =
             [andar.nome, ambiente.detalhe].filter(Boolean).join(" · ");
 
+        elemento("vistoria-responsavel").textContent =
+            `Responsável: ${nomeResponsavel || "usuário conectado"} · ` +
+            `Início: ${formatarData(new Date())} ` +
+            "(data e hora gravadas automaticamente)";
+
+        const avisoAmbiente = elemento("vistoria-aviso-ambiente");
+        avisoAmbiente.textContent = ambiente.aviso || "";
+        avisoAmbiente.hidden = !ambiente.aviso;
+
         listaItens.replaceChildren(
-            ...obterChecklist(ambiente).map(criarItemChecklist)
+            ...vistoriaAtual.checklist.map(criarItemChecklist)
         );
 
-        blocoIrregular.hidden = true;
+        listaOcorrencias.replaceChildren();
+
+        botaoOcorrencia.textContent =
+            `+ ${ambiente.rotuloOcorrencia || "Registrar outra ocorrência"}`;
+
+        campoUrgente.disabled = false;
+
+        atualizarOcorrencias();
 
         elemento("btn-salvar-vistoria").disabled = false;
 
         dialogo.showModal();
 
-        listaItens.scrollTop = 0;
         dialogo.querySelector(".dialogo-corpo").scrollTop = 0;
     }
 
     function fecharVistoria(perguntar) {
 
-        const respondeu = lerRespostas().some(r => r.status);
+        const respondeu =
+            lerChecklist().some(r => r.valor) || lerOcorrencias().length > 0;
 
         if (perguntar && respondeu &&
             !confirm("Sair sem salvar esta vistoria?")) {
@@ -1200,16 +1622,25 @@ export async function iniciarVistorias(vinculo) {
 
         listaItens.querySelectorAll(".check-item").forEach(li => {
 
-            const marcado = li.querySelector("input:checked");
-
-            // Não apaga o que já foi marcado como irregular ou N/A
-            if (!marcado) {
-                li.querySelector('input[value="ok"]').checked = true;
-                li.querySelector("fieldset")
-                    .dispatchEvent(new Event("change", { bubbles: true }));
+            // Não apaga o que já foi marcado
+            if (!li.querySelector(".check-opcoes input:checked")) {
+                li.querySelector('.check-opcoes input[value="ok"]').checked = true;
+                atualizarItem(li);
             }
         });
     });
+
+    // ENCERRAR E SALVAR
+
+    function avisoErro(texto, alvo) {
+
+        mensagemVistoria.textContent = texto;
+
+        if (alvo) {
+            alvo.scrollIntoView({ block: "center", behavior: "smooth" });
+            alvo.focus?.({ preventScroll: true });
+        }
+    }
 
     formVistoria.addEventListener("submit", async evento => {
 
@@ -1217,38 +1648,69 @@ export async function iniciarVistorias(vinculo) {
 
         if (!vistoriaAtual || !podeRegistrar) return;
 
-        const respostas = lerRespostas();
+        const respostas = lerChecklist();
+        const ocorrencias = lerOcorrencias();
 
-        const semResposta = respostas.findIndex(r => !r.status);
+        const semResposta = respostas.find(r => !r.valor);
 
-        if (semResposta >= 0) {
-
-            mensagemVistoria.textContent =
-                `Marque o item: ${respostas[semResposta].item}`;
-
-            listaItens.children[semResposta]
-                .scrollIntoView({ block: "center", behavior: "smooth" });
-
+        if (semResposta) {
+            avisoErro(`Marque o item: ${semResposta.item.nome}`, semResposta.li);
             return;
         }
 
-        const semDescricao = respostas.findIndex(
-            r => r.status === "irregular" && !r.obs
+        const semDescricao = respostas.find(
+            r => (r.valor === "avaria" || r.valor === "faltando") && !r.obs
         );
 
-        if (semDescricao >= 0) {
+        if (semDescricao) {
+            avisoErro("Descreva cada avaria ou item faltando.",
+                semDescricao.li.querySelector(".check-obs"));
+            return;
+        }
 
-            mensagemVistoria.textContent =
-                "Descreva cada irregularidade marcada.";
+        const ocorrenciaIncompleta = ocorrencias.find(o => !o.nome || !o.obs);
 
-            listaItens.children[semDescricao].querySelector(".check-obs").focus();
+        if (ocorrenciaIncompleta) {
+            avisoErro("Preencha o item e a observação de cada ocorrência.",
+                ocorrenciaIncompleta.bloco.querySelector(
+                    ocorrenciaIncompleta.nome ? ".oc-obs" : ".oc-nome"));
+            return;
+        }
 
+        const itens = montarItens(respostas, ocorrencias);
+
+        if (itens.length > MAX_ITENS) {
+            avisoErro(`Limite de ${MAX_ITENS} itens por vistoria atingido.`);
+            return;
+        }
+
+        if (new TextEncoder().encode(JSON.stringify(itens)).length > MAX_BYTES) {
+            avisoErro("As observações estão longas demais para uma vistoria. " +
+                "Resuma os textos e tente de novo.");
             return;
         }
 
         const { andar, ambiente } = vistoriaAtual;
 
-        const irregularidades = contarIrregulares(respostas);
+        const irregularidades = contarIrregulares(itens);
+
+        const falhaPcd = itens.some(i => i.acessibilidade);
+
+        // Categoria da manutenção: a dos itens com avaria, se for
+        // uma só; senão, a do ambiente
+        const categorias = new Set(
+            respostas
+                .filter(r => r.valor === "avaria")
+                .map(r => r.item.categoria || ambiente.categoria || "outros")
+        );
+
+        if (ocorrencias.some(o => o.tipo === "avaria")) {
+            categorias.add(ambiente.categoria || "outros");
+        }
+
+        const categoria = categorias.size === 1
+            ? [...categorias][0]
+            : ambiente.categoria || "outros";
 
         const agora = new Date().toISOString();
 
@@ -1262,13 +1724,11 @@ export async function iniciarVistorias(vinculo) {
             andar_nome: andar.nome,
             ambiente_id: ambiente.id,
             ambiente_nome: ambiente.nome,
-            categoria: ambiente.categoria || "outros",
-            itens: respostas.map(r => r.status === "irregular"
-                ? { item: r.item, status: r.status, obs: r.obs }
-                : { item: r.item, status: r.status }),
-            urgente: irregularidades > 0 && elemento("vistoria-urgente").checked,
-            abrir_chamado: irregularidades > 0 &&
-                elemento("vistoria-abrir-chamado").checked,
+            categoria,
+            itens,
+            urgente: irregularidades > 0 && (campoUrgente.checked || falhaPcd),
+            abrir_chamado: itens.some(vaiParaManutencao) &&
+                campoAbrirChamado.checked,
             observacao: elemento("vistoria-observacao").value.trim() || null,
             chamado_id: null
         };
@@ -1281,9 +1741,8 @@ export async function iniciarVistorias(vinculo) {
 
         if (!gravarFila(condominioId, fila)) {
 
-            mensagemVistoria.textContent =
-                "Não foi possível guardar a vistoria neste aparelho " +
-                "(memória do navegador cheia ou bloqueada).";
+            avisoErro("Não foi possível guardar a vistoria neste aparelho " +
+                "(memória do navegador cheia ou bloqueada).");
 
             return;
         }
@@ -1308,15 +1767,30 @@ export async function iniciarVistorias(vinculo) {
 
         if (enviado) {
 
-            let texto = `Vistoria de ${ambiente.nome} registrada`;
+            const contar = (filtro, um, varios) => {
+                const n = itens.filter(filtro).length;
+                return n ? `${n} ${n === 1 ? um : varios}` : null;
+            };
 
-            texto += irregularidades
-                ? ` com ${irregularidades} ${irregularidades === 1
-                    ? "irregularidade" : "irregularidades"}.`
-                : " sem irregularidades.";
+            const partes = [
+                contar(i => i.status === "irregular" && i.tipo !== "faltando",
+                    "avaria/irregularidade", "avarias/irregularidades"),
+                contar(i => i.tipo === "faltando", "item faltando", "itens faltando"),
+                contar(i => i.status === "na", "não verificado", "não verificados")
+            ].filter(Boolean);
+
+            let texto = `Vistoria de ${ambiente.nome} encerrada`;
+
+            texto += partes.length
+                ? `: ${partes.join(", ")}.`
+                : ": tudo OK.";
 
             if (gravado.chamado_id) {
                 texto += " Manutenção aberta em Manutenções.";
+            }
+
+            if (falhaPcd) {
+                texto += " Falha de acessibilidade: comunique a administração.";
             }
 
             mostrarAviso(texto, irregularidades ? "alerta" : "sucesso", gravado);
@@ -1342,6 +1816,36 @@ export async function iniciarVistorias(vinculo) {
         }
     });
 
+    // RESPONSÁVEL (nome do login, só para exibir na janela;
+    // o banco grava o responsável sozinho)
+
+    async function carregarResponsavel() {
+
+        if (!podeRegistrar) return;
+
+        try {
+
+            const { data } = await supabase.auth.getSession();
+
+            const usuarioId = data?.session?.user?.id;
+
+            if (!usuarioId) return;
+
+            const { data: membro } = await supabase
+                .from("membros")
+                .select("nome")
+                .eq("user_id", usuarioId)
+                .eq("condominio_id", condominioId)
+                .limit(1);
+
+            nomeResponsavel = membro?.[0]?.nome || null;
+
+        } catch (error) {
+
+            console.warn("Nome do responsável indisponível:", error);
+        }
+    }
+
     // INICIALIZAÇÃO
 
     if (!podeRegistrar) {
@@ -1361,7 +1865,8 @@ export async function iniciarVistorias(vinculo) {
 
     await Promise.all([
         carregarVistorias(),
-        carregarWhatsappAdministracao()
+        carregarWhatsappAdministracao(),
+        carregarResponsavel()
     ]);
 
     if (!moduloAtivo()) return;
