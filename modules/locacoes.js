@@ -6,19 +6,45 @@ import {
     obterChecklist
 } from "./vistorias-estrutura.js";
 
+import {
+    VALORES,
+    TAXA_CANCELAMENTO,
+    LIMITE_ANUAL,
+    formatarReais,
+    regraDoDia,
+    avisosHorario,
+    menosDe24h,
+    prazoDevolucao,
+    prazoListaConvidados,
+    inicioSugerido
+} from "./regras-locacao.js";
+
+import {
+    VERSAO_REGULAMENTO,
+    REGRAS,
+    DECLARACAO,
+    RESUMO_WHATSAPP,
+    ITENS_ENCERRAMENTO
+} from "./regulamento-locacao.js";
+
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // MÓDULO DE LOCAÇÕES - ESPAÇO GOURMET E CHURRASQUEIRA
 //
 // Fluxo (cada passo é conferido pelo banco, script 09):
 //   1. Registrar a locação ............ Aguardando entrega
 //   2. Vistoria de entrega + chave .... Em utilização
-//      (passou do horário da reserva: Aguardando devolução)
+//      (passou do horário da reserva: Aguardando devolução;
+//       passou das 08h00 seguintes: Devolução atrasada)
 //   3. Vistoria de devolução + chave .. Finalizada (com ou sem
 //                                       irregularidades)
-//   Antes da entrega a locação pode ser cancelada (com motivo).
+//   Antes da entrega a locação pode ser cancelada (com motivo;
+//   com menos de 24h, taxa de 20% - script 10).
 //
 // O inventário é o mesmo das vistorias de rotina; cada entrega
 // e devolução guarda a sua própria cópia dos itens conferidos.
+// A devolução confere também o encerramento (regras 2.14 a 2.21).
+// Regras do termo de responsabilidade: regras-locacao.js e
+// regulamento-locacao.js.
 
 const ESPACOS = {
     gourmet: { nome: "Espaço Gourmet", ambientes: ["salao-gourmet"] },
@@ -33,6 +59,7 @@ const STATUS = {
     aguardando_entrega: { nome: "Aguardando entrega", classe: "selo-aguardando" },
     em_utilizacao: { nome: "Em utilização", classe: "selo-uso" },
     aguardando_devolucao: { nome: "Aguardando devolução", classe: "selo-urgente" },
+    devolucao_atrasada: { nome: "Devolução atrasada", classe: "selo-irregular" },
     finalizada: { nome: "Finalizada sem irregularidades", classe: "selo-ok" },
     finalizada_irregular: { nome: "Finalizada com irregularidades", classe: "selo-irregular" },
     cancelada: { nome: "Cancelada", classe: "selo-cancelada" }
@@ -42,8 +69,19 @@ const RESULTADOS = {
     ok: "OK",
     avaria: "Avaria",
     faltando: "Faltando",
+    nao_cumprido: "Não cumprido",
     na: "Não verificado"
 };
+
+// Conferência do encerramento, só na devolução (regulamento)
+const ENCERRAMENTO = {
+    id: "encerramento",
+    nome: "Encerramento do evento (regulamento)",
+    detalhe: "Regras 2.14 a 2.21 do termo de responsabilidade",
+    itens: ITENS_ENCERRAMENTO.map(i => ({ ...i, resultados: ["ok", "nao_cumprido", "na"] }))
+};
+
+const ATIVAS = ["aguardando_entrega", "em_utilizacao"];
 
 const DUAS_HORAS = 2 * 60 * 60 * 1000;
 const DOIS_DIAS = 2 * 24 * 60 * 60 * 1000;
@@ -62,11 +100,15 @@ function gerarId() {
         `${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-// Status mostrado na tela: em uso depois do horário = aguardando devolução
+// Status mostrado na tela: em uso depois do horário = aguardando
+// devolução; depois das 08h00 seguintes = devolução atrasada
 export function statusEfetivo(l, agora = Date.now()) {
 
     if (l.status === "em_utilizacao" && new Date(l.reserva_fim).getTime() < agora) {
-        return "aguardando_devolucao";
+
+        return prazoDevolucao(l.reserva_fim).getTime() < agora
+            ? "devolucao_atrasada"
+            : "aguardando_devolucao";
     }
 
     return l.status;
@@ -110,6 +152,12 @@ const numeroWhatsapp = digitos => {
 function mensagemErro(error) {
 
     const texto = String(error?.message || "");
+
+    // Campo ou função do script 10 ainda não criados
+    if (error?.code === "PGRST204" || error?.code === "42703" ||
+        (error?.code === "PGRST202" && texto.includes("registrar_lista_convidados"))) {
+        return "Regras do termo ainda não ativadas: rode o script 10 no Supabase.";
+    }
 
     if (error?.code === "42P01" || error?.code === "PGRST205" ||
         error?.code === "PGRST202") {
@@ -199,6 +247,12 @@ export async function iniciarLocacoes(vinculo) {
         estrutura.flatMap(andar => andar.ambientes.map(a => [a.id, { ...a, andar }]))
     );
 
+    ambientes.set(ENCERRAMENTO.id, ENCERRAMENTO);
+
+    const textoValor = l => l.valor != null ? formatarReais(l.valor) : "—";
+
+    const ehAtiva = l => ATIVAS.includes(l.status);
+
     // DADOS
 
     let locacoes = [];
@@ -266,6 +320,12 @@ export async function iniciarLocacoes(vinculo) {
             `Reserva: ${periodo(l)}`
         ];
 
+        if (l.valor != null) linhas.push(`Valor da utilização: ${textoValor(l)} (boleto do condomínio)`);
+
+        if (!l.devolucao_em) {
+            linhas.push(`Devolução da chave até: ${formatarData(prazoDevolucao(l.reserva_fim))}`);
+        }
+
         if (l.entrega_em) {
             linhas.push("", `Entrega da chave: ${formatarData(l.entrega_em)}`,
                 ...linhasItens(l.entrega_itens, "Conferência na entrega"));
@@ -287,6 +347,11 @@ export async function iniciarLocacoes(vinculo) {
             }
 
             if (l.devolucao_obs) linhas.push(`Obs.: ${l.devolucao_obs}`);
+        }
+
+        // Antes da devolução: lembrete das principais regras
+        if (!l.devolucao_em) {
+            linhas.push("", "*Principais regras:*", ...RESUMO_WHATSAPP.map(r => `- ${r}`));
         }
 
         const link = criarTexto("a", "WhatsApp do morador", "btn-whatsapp");
@@ -311,7 +376,13 @@ export async function iniciarLocacoes(vinculo) {
 
         elemento("ind-aguardando-entrega").textContent = valor(contar("aguardando_entrega"));
         elemento("ind-em-utilizacao").textContent = valor(contar("em_utilizacao"));
-        elemento("ind-aguardando-devolucao").textContent = valor(contar("aguardando_devolucao"));
+        const atrasadas = contar("devolucao_atrasada");
+
+        elemento("ind-aguardando-devolucao").textContent =
+            valor(contar("aguardando_devolucao") + atrasadas);
+        elemento("ind-aguardando-devolucao-detalhe").textContent = !erro && atrasadas
+            ? `${atrasadas} ${atrasadas === 1 ? "atrasada" : "atrasadas"} (prazo: 08h00)`
+            : "Devolução da chave até 08h00";
 
         const sem = contar("finalizada");
         const com = contar("finalizada_irregular");
@@ -399,6 +470,31 @@ export async function iniciarLocacoes(vinculo) {
                 ? situacao(devolucao.get(chave)) : "—";
         });
 
+        // Itens conferidos só na devolução (encerramento do evento)
+        const naEntrega = new Set((l.entrega_itens || []).map(i => `${i.ambiente}|${i.id}`));
+        const soDevolucao = (l.devolucao_itens || [])
+            .filter(i => !naEntrega.has(`${i.ambiente}|${i.id}`));
+
+        soDevolucao.forEach((i, posicao) => {
+
+            if (posicao === 0 || i.ambiente !== soDevolucao[posicao - 1].ambiente) {
+
+                const celula = corpo.insertRow().insertCell();
+
+                celula.colSpan = 3;
+                celula.className = "linha-ambiente";
+                celula.textContent = ambientes.get(i.ambiente)?.nome || i.ambiente;
+            }
+
+            const linha = corpo.insertRow();
+
+            if (novos.has(`${i.ambiente}|${i.id}`)) linha.className = "linha-problema-novo";
+
+            linha.insertCell().textContent = i.item;
+            linha.insertCell().textContent = "—";
+            linha.insertCell().textContent = situacao(i);
+        });
+
         bloco.append(tabela);
 
         if (novos.size) {
@@ -436,16 +532,65 @@ export async function iniciarLocacoes(vinculo) {
             criarTexto("p", `Telefone: ${formatarTelefone(l.telefone)}`, "locacao-linha")
         );
 
+        // Dados do termo (locações registradas depois do script 10)
+        const dadosTermo = [];
+
+        if (l.valor != null) dadosTermo.push(`Valor: ${textoValor(l)}`);
+        if (l.tipo_morador) {
+            dadosTermo.push(l.tipo_morador === "inquilino"
+                ? "Inquilino (contrato acima de 90 dias)" : "Proprietário morador");
+        }
+        if (l.solicitado_por) dadosTermo.push(`Solicitado por: ${l.solicitado_por}`);
+
+        if (dadosTermo.length) card.append(criarTexto("p", dadosTermo.join(" · "), "locacao-linha"));
+
         if (l.observacao) card.append(criarTexto("p", `Obs.: ${l.observacao}`, "registro-obs"));
 
+        const avisosRegistro = [
+            l.fora_do_horario && "fora do horário permitido",
+            l.sem_antecedencia && "menos de 24h de antecedência",
+            l.acima_limite_anual && `acima de ${LIMITE_ANUAL} reservas no ano`
+        ].filter(Boolean);
+
+        if (avisosRegistro.length) {
+            card.append(criarTexto("p",
+                `⚠ Registrada com aviso: ${avisosRegistro.join(", ")}.`, "locacao-aviso"));
+        }
+
         card.append(criarTexto("small",
-            `Registrada por ${l.criado_por_nome} em ${formatarData(l.criado_em)}`,
+            `Registrada por ${l.criado_por_nome} em ${formatarData(l.criado_em)}` +
+            (l.vespera_feriado ? " · véspera de feriado local" : ""),
             "locacao-meta"));
+
+        // Lista de convidados (regra 2.9: na portaria até 2h antes)
+        if (l.lista_convidados_em) {
+
+            card.append(criarTexto("p",
+                `✓ Lista de convidados entregue na portaria: ${formatarData(l.lista_convidados_em)}` +
+                (l.lista_convidados_por_nome ? ` (${l.lista_convidados_por_nome})` : ""),
+                "locacao-lista-ok"));
+
+        } else if (l.status === "aguardando_entrega") {
+
+            const prazo = prazoListaConvidados(l.reserva_inicio);
+            const vencida = prazo.getTime() <= Date.now();
+
+            card.append(criarTexto("p", vencida
+                ? `⚠ Lista de convidados ainda não entregue (prazo: ${formatarData(prazo)})`
+                : `Lista de convidados: entregar na portaria até ${formatarData(prazo)}`,
+                vencida ? "locacao-aviso" : "locacao-linha"));
+        }
 
         if (l.entrega_em) {
             card.append(criarTexto("p",
                 `Entrega: ${formatarData(l.entrega_em)} por ${l.entrega_por_nome} · ` +
                 resumoItens(l.entrega_itens), "locacao-etapa"));
+        }
+
+        if (l.status === "em_utilizacao") {
+            card.append(criarTexto("p",
+                `Devolução da chave até ${formatarData(prazoDevolucao(l.reserva_fim))}`,
+                status === "devolucao_atrasada" ? "locacao-aviso" : "locacao-linha"));
         }
 
         if (l.devolucao_em) {
@@ -469,12 +614,26 @@ export async function iniciarLocacoes(vinculo) {
             card.append(criarTexto("p",
                 `Cancelada em ${formatarData(l.cancelado_em)} por ${l.cancelado_por_nome || "—"}` +
                 `. Motivo: ${l.cancelado_motivo || "—"}`, "registro-obs"));
+
+            if (l.cancelamento_tardio) {
+                card.append(criarTexto("p",
+                    "Cancelada com menos de 24h: taxa de 20%" +
+                    (l.taxa_cancelamento != null ? ` (${formatarReais(l.taxa_cancelamento)})` : "") +
+                    ", lançada no boleto.", "locacao-aviso"));
+            }
         }
 
         // AÇÕES
 
         const acoes = document.createElement("div");
         acoes.className = "registro-acoes";
+
+        // Lista de convidados: registrada antes do evento (entrega da chave)
+        if (podeRegistrar && l.status === "aguardando_entrega" && !l.lista_convidados_em) {
+            acoes.append(criarBotao("Lista de convidados entregue",
+                "btn-secundario btn-lista-convidados",
+                evento => registrarListaConvidados(l, evento.currentTarget)));
+        }
 
         if (podeRegistrar && l.status === "aguardando_entrega") {
 
@@ -512,9 +671,14 @@ export async function iniciarLocacoes(vinculo) {
 
             card.append(acoes, detalhes);
 
-        } else if (acoes.childElementCount) {
+        } else {
 
-            card.append(acoes);
+            // Antes da entrega: regras e prazos para o morador
+            if (podeRegistrar && l.status === "aguardando_entrega") {
+                acoes.append(criarLinkMorador(l));
+            }
+
+            if (acoes.childElementCount) card.append(acoes);
         }
 
         return card;
@@ -547,11 +711,11 @@ export async function iniciarLocacoes(vinculo) {
         }
 
         const ativas = locacoes
-            .filter(l => ["aguardando_entrega", "em_utilizacao"].includes(l.status))
+            .filter(ehAtiva)
             .sort((a, b) => new Date(a.reserva_inicio) - new Date(b.reserva_inicio));
 
         const historico = locacoes
-            .filter(l => !["aguardando_entrega", "em_utilizacao"].includes(l.status))
+            .filter(l => !ehAtiva(l))
             .sort((a, b) => new Date(b.reserva_inicio) - new Date(a.reserva_inicio));
 
         listaAtivas.replaceChildren(...(ativas.length
@@ -597,16 +761,52 @@ export async function iniciarLocacoes(vinculo) {
         mensagemNova.textContent = "";
         idLocalNova = gerarId();
 
-        const inicio = new Date();
-        inicio.setMinutes(0, 0, 0);
-        inicio.setHours(inicio.getHours() + 1);
+        // Sugestão: 10h00 com 24h de antecedência, até o fim do horário do dia
+        const inicio = inicioSugerido();
 
         elemento("locacao-inicio").value = paraCampo(inicio);
-        elemento("locacao-fim").value = paraCampo(new Date(inicio.getTime() + 4 * 60 * 60 * 1000));
+        elemento("locacao-fim").value = paraCampo(regraDoDia(inicio).limite);
+
+        atualizarInfoNova();
 
         botaoSalvarNova.disabled = false;
         dialogoNova.showModal();
     }
+
+    // Valor e horário permitido, atualizados enquanto preenche
+    function atualizarInfoNova() {
+
+        const espaco = formNova.querySelector('input[name="espaco"]:checked')?.value;
+
+        elemento("locacao-valor").textContent = espaco
+            ? `Valor da utilização: ${formatarReais(VALORES[espaco])} (lançado no boleto do condomínio)`
+            : "Escolha o espaço para ver o valor da utilização.";
+
+        const info = elemento("locacao-horario-info");
+        const inicio = new Date(elemento("locacao-inicio").value);
+        const fim = new Date(elemento("locacao-fim").value);
+
+        if (Number.isNaN(inicio.getTime())) {
+            info.textContent = "";
+            info.classList.remove("com-aviso");
+            return;
+        }
+
+        const vespera = elemento("locacao-vespera").checked;
+        const avisos = Number.isNaN(fim.getTime()) || fim <= inicio
+            ? []
+            : avisosHorario(inicio, fim, vespera);
+
+        if (menosDe24h(inicio)) avisos.push("Menos de 24h de antecedência.");
+
+        info.textContent = `Horário permitido: ${regraDoDia(inicio, vespera).texto}.` +
+            (avisos.length ? ` ⚠ ${avisos.join(" ")}` : "");
+
+        info.classList.toggle("com-aviso", avisos.length > 0);
+    }
+
+    formNova.addEventListener("input", atualizarInfoNova);
+    formNova.addEventListener("change", atualizarInfoNova);
 
     function fecharNovaLocacao() {
 
@@ -645,6 +845,13 @@ export async function iniciarLocacoes(vinculo) {
         if (!unidade) return erroNova("Informe o apartamento / unidade.",
             elemento("locacao-unidade"));
 
+        const tipoMorador = formNova.querySelector('input[name="tipo_morador"]:checked')?.value;
+
+        if (!tipoMorador) {
+            return erroNova("Informe se é proprietário morador ou inquilino.",
+                formNova.querySelector('input[name="tipo_morador"]'));
+        }
+
         if (telefone.length < 10 || telefone.length > 13) {
             return erroNova("Telefone inválido: informe com DDD (10 ou 11 números).",
                 elemento("locacao-telefone"));
@@ -673,6 +880,39 @@ export async function iniciarLocacoes(vinculo) {
             return erroNova("Esta reserva já terminou. Confira a data.", elemento("locacao-inicio"));
         }
 
+        // Regras do termo: só avisam (a reserva oficial é no app da administradora)
+        const vespera = elemento("locacao-vespera").checked;
+        const foraDoHorario = avisosHorario(inicio, fim, vespera);
+        const semAntecedencia = menosDe24h(inicio);
+
+        const mesmaUnidade = texto => String(texto || "").trim().toLowerCase();
+        const ano = inicio.getFullYear();
+
+        const reservasNoAno = locacoes.filter(x =>
+            x.status !== "cancelada" &&
+            mesmaUnidade(x.unidade) === mesmaUnidade(unidade) &&
+            new Date(x.reserva_inicio).getFullYear() === ano
+        ).length;
+
+        const acimaLimite = reservasNoAno >= LIMITE_ANUAL;
+
+        const avisos = [...foraDoHorario];
+
+        if (semAntecedencia) {
+            avisos.push("Reserva com menos de 24 horas de antecedência " +
+                "(o regulamento pede no mínimo 24h).");
+        }
+
+        if (acimaLimite) {
+            avisos.push(`A unidade ${unidade} já tem ${reservasNoAno} reservas em ${ano} ` +
+                `(limite de ${LIMITE_ANUAL} por ano nos períodos de alta demanda).`);
+        }
+
+        if (avisos.length &&
+            !confirm(`Atenção:\n\n- ${avisos.join("\n- ")}\n\nRegistrar mesmo assim?`)) {
+            return;
+        }
+
         botaoSalvarNova.disabled = true;
         botaoSalvarNova.textContent = "Registrando...";
         mensagemNova.textContent = "";
@@ -686,7 +926,14 @@ export async function iniciarLocacoes(vinculo) {
             telefone,
             reserva_inicio: inicio.toISOString(),
             reserva_fim: fim.toISOString(),
-            observacao: elemento("locacao-observacao").value.trim() || null
+            observacao: elemento("locacao-observacao").value.trim() || null,
+            solicitado_por: elemento("locacao-solicitado").value.trim() || null,
+            tipo_morador: tipoMorador,
+            vespera_feriado: vespera,
+            fora_do_horario: foraDoHorario.length > 0,
+            sem_antecedencia: semAntecedencia,
+            acima_limite_anual: acimaLimite,
+            regulamento_versao: VERSAO_REGULAMENTO
         });
 
         botaoSalvarNova.textContent = "Registrar locação";
@@ -718,8 +965,17 @@ export async function iniciarLocacoes(vinculo) {
 
     async function cancelarLocacao(l, botao) {
 
+        // Menos de 24h antes do início: taxa de 20% (calculada pelo banco)
+        const tardio = menosDe24h(l.reserva_inicio);
+        const valorBase = l.valor ?? VALORES[l.espaco];
+
+        const avisoTaxa = tardio
+            ? "\n\n⚠ Faltam menos de 24h para o início: o cancelamento tem taxa de 20% " +
+              `(${formatarReais(valorBase * TAXA_CANCELAMENTO)}), lançada no boleto.`
+            : "\n\nCancelamento com mais de 24h de antecedência: sem taxa.";
+
         const motivo = (prompt(
-            `Cancelar a locação de ${l.morador_nome}?\n\nInforme o motivo:`
+            `Cancelar a locação de ${l.morador_nome}?${avisoTaxa}\n\nInforme o motivo:`
         ) || "").trim();
 
         if (!motivo) return;
@@ -751,7 +1007,40 @@ export async function iniciarLocacoes(vinculo) {
 
         await recarregar();
 
-        mostrarAviso("Locação cancelada. O horário ficou livre.", "info");
+        const cancelada = locacoes.find(x => x.id === l.id);
+
+        mostrarAviso("Locação cancelada. O horário ficou livre." +
+            (cancelada?.cancelamento_tardio
+                ? " Cancelamento com menos de 24h: taxa de 20% registrada." : ""), "info");
+    }
+
+    // LISTA DE CONVIDADOS ENTREGUE NA PORTARIA (regra 2.9)
+
+    async function registrarListaConvidados(l, botao) {
+
+        if (!confirm(`Confirmar que a lista de convidados e prestadores de ` +
+            `${l.morador_nome} foi entregue na portaria?`)) return;
+
+        botao.disabled = true;
+
+        const { error } = await supabase.rpc("registrar_lista_convidados", {
+            p_locacao: l.id
+        });
+
+        if (error) {
+
+            console.error("Erro ao registrar lista de convidados:", error);
+
+            if (botao.isConnected) botao.disabled = false;
+
+            mostrarAviso(mensagemErro(error), "erro");
+
+            return;
+        }
+
+        await recarregar();
+
+        mostrarAviso("Lista de convidados registrada como entregue na portaria.", "sucesso");
     }
 
     // VISTORIA DE ENTREGA / DEVOLUÇÃO
@@ -803,7 +1092,8 @@ export async function iniciarLocacoes(vinculo) {
             if (naEntrega) info.append(criarTexto("small", naEntrega, "na-entrega"));
         }
 
-        const valores = ["ok", "avaria", ...(item.faltando ? ["faltando"] : []), "na"];
+        const valores = item.resultados ||
+            ["ok", "avaria", ...(item.faltando ? ["faltando"] : []), "na"];
 
         const opcoes = document.createElement("div");
         opcoes.className = `check-opcoes opcoes-${valores.length}`;
@@ -841,10 +1131,11 @@ export async function iniciarLocacoes(vinculo) {
             const valor = li.querySelector(".check-opcoes input:checked")?.value || "";
 
             li.classList.toggle("marcado", Boolean(valor));
-            detalhes.hidden = valor !== "avaria" && valor !== "faltando";
-            obs.placeholder = valor === "faltando"
-                ? "O que está faltando? (ex.: 1 cadeira)"
-                : "Descreva a avaria";
+            detalhes.hidden = !valor || valor === "ok" || valor === "na";
+            obs.placeholder = {
+                faltando: "O que está faltando? (ex.: 1 cadeira)",
+                nao_cumprido: "O que não foi cumprido? (ex.: lixo deixado no chão)"
+            }[valor] || "Descreva a avaria";
 
             atualizarBlocoIrregular();
         });
@@ -886,7 +1177,12 @@ export async function iniciarLocacoes(vinculo) {
 
         botaoSalvarVistoria.textContent = entrega ? "Confirmar entrega" : "Confirmar devolução";
 
-        const secoes = espaco.ambientes.map(ambienteId => {
+        // Devolução: confere também o encerramento do evento
+        const listaAmbientes = entrega
+            ? espaco.ambientes
+            : [...espaco.ambientes, ENCERRAMENTO.id];
+
+        const secoes = listaAmbientes.map(ambienteId => {
 
             const ambiente = ambientes.get(ambienteId);
 
@@ -900,7 +1196,11 @@ export async function iniciarLocacoes(vinculo) {
             const lista = document.createElement("ol");
             lista.className = "checklist";
 
-            obterChecklist(ambiente || { itens: [] }).forEach(item => {
+            const itensAmbiente = ambienteId === ENCERRAMENTO.id
+                ? ENCERRAMENTO.itens
+                : obterChecklist(ambiente || { itens: [] });
+
+            itensAmbiente.forEach(item => {
                 vistoriaAtual.itens.push({ ambiente: ambienteId, item });
                 lista.append(criarItem(l, modo, ambienteId, item));
             });
@@ -1058,10 +1358,10 @@ export async function iniciarLocacoes(vinculo) {
         }
 
         const semDescricao = respostas.find(
-            r => (r.valor === "avaria" || r.valor === "faltando") && !r.obs);
+            r => r.valor !== "ok" && r.valor !== "na" && !r.obs);
 
         if (semDescricao) {
-            return erroVistoria("Descreva cada avaria ou item faltando.",
+            return erroVistoria("Descreva cada avaria, item faltando ou regra não cumprida.",
                 semDescricao.li.querySelector(".check-obs"));
         }
 
@@ -1178,7 +1478,8 @@ export async function iniciarLocacoes(vinculo) {
         }
     });
 
-    // TERMO PARA IMPRESSÃO (assinaturas do morador e do zelador)
+    // TERMO DE RESPONSABILIDADE PARA IMPRESSÃO
+    // (modelo do termo oficial; assinaturas do condômino e da Administração)
 
     function imprimirTermo(l) {
 
@@ -1188,46 +1489,70 @@ export async function iniciarLocacoes(vinculo) {
         const bloco = document.createElement("div");
 
         bloco.append(
-            criarTexto("h1", "Termo de entrega e devolução de área de lazer"),
-            criarTexto("p", [nomeCondominio, espaco].filter(Boolean).join(" · "), "termo-sub")
+            criarTexto("h1", "Termo de responsabilidade de uso"),
+            criarTexto("p", [nomeCondominio, `${espaco} (34º pavimento)`]
+                .filter(Boolean).join(" · "), "termo-sub"),
+            criarTexto("h2", "Resumo da reserva")
         );
 
         const dados = document.createElement("dl");
 
         [
-            ["Morador responsável", l.morador_nome],
-            ["Unidade", l.unidade],
+            ["Unidade privativa", l.unidade],
+            ["Solicitado por", l.solicitado_por || l.morador_nome],
+            ["Condômino", l.morador_nome + (l.tipo_morador === "inquilino"
+                ? " (inquilino, contrato acima de 90 dias)"
+                : l.tipo_morador === "proprietario" ? " (proprietário morador)" : "")],
             ["Telefone", formatarTelefone(l.telefone)],
-            ["Reserva", periodo(l)],
+            ["Ambiente", espaco],
+            ["Período da locação", periodo(l)],
+            ["Valor da utilização", textoValor(l)],
+            ["Lista de convidados", l.lista_convidados_em
+                ? `Entregue na portaria em ${formatarData(l.lista_convidados_em)}` : "—"],
             ["Entrega da chave", l.entrega_em
                 ? `${formatarData(l.entrega_em)} (${l.entrega_por_nome})` : "—"],
             ["Devolução da chave", l.devolucao_em
-                ? `${formatarData(l.devolucao_em)} (${l.devolucao_por_nome})` : "—"]
+                ? `${formatarData(l.devolucao_em)} (${l.devolucao_por_nome})`
+                : `Até ${formatarData(prazoDevolucao(l.reserva_fim))}`]
         ].forEach(([rotulo, valor]) => {
             dados.append(criarTexto("dt", rotulo), criarTexto("dd", valor));
         });
 
-        bloco.append(dados, criarDetalhes(l));
+        bloco.append(dados,
+            criarTexto("h2", "1. Itens conferidos (checklist)"),
+            criarDetalhes(l));
 
         if (l.entrega_obs) bloco.append(criarTexto("p", `Obs. da entrega: ${l.entrega_obs}`));
         if (l.devolucao_obs) bloco.append(criarTexto("p", `Obs. da devolução: ${l.devolucao_obs}`));
 
-        bloco.append(criarTexto("p",
-            "Declaro que recebi o espaço nas condições descritas acima e que estou " +
-            "ciente do regulamento do condomínio, inclusive quanto aos horários e à " +
-            "responsabilidade por danos durante a locação.", "termo-declaracao"));
+        // 2. Orientações e normas (versão gravada na locação, quando houver)
+        bloco.append(criarTexto("h2", "2. Orientações e normas de utilização dos espaços"));
+
+        const regras = document.createElement("div");
+        regras.className = "termo-regras";
+
+        REGRAS.forEach(([numero, titulo, texto]) => {
+            const p = document.createElement("p");
+            p.append(criarTexto("strong", `${numero}. ${titulo}. `), texto);
+            regras.append(p);
+        });
+
+        bloco.append(regras);
+
+        DECLARACAO.forEach(texto => bloco.append(criarTexto("p", texto, "termo-declaracao")));
 
         const assinaturas = document.createElement("div");
         assinaturas.className = "termo-assinaturas";
 
-        ["Morador responsável", "Zelador / responsável pela entrega"].forEach(quem => {
+        [`Condômino responsável: ${l.morador_nome}`, "Administração"].forEach(quem => {
             const linha = document.createElement("div");
             linha.append(criarTexto("span", ""), criarTexto("p", quem));
             assinaturas.append(linha);
         });
 
-        bloco.append(assinaturas,
-            criarTexto("small", `Emitido pelo SmartCondo em ${formatarData(new Date())}`));
+        bloco.append(assinaturas, criarTexto("small",
+            `Regulamento versão ${l.regulamento_versao || VERSAO_REGULAMENTO} · ` +
+            `Emitido pelo SmartCondo em ${formatarData(new Date())}`));
 
         termo.replaceChildren(bloco);
 

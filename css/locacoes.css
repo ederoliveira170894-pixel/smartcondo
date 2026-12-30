@@ -180,6 +180,45 @@
     font-weight: 600;
 }
 
+/* Regras do termo de responsabilidade */
+
+.locacao-valor {
+    margin-top: 6px;
+    font-weight: 700;
+    color: var(--primaria);
+}
+
+.locacao-horario-info {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    font-size: 14px;
+}
+
+.locacao-horario-info:empty {
+    display: none;
+}
+
+.locacao-horario-info.com-aviso,
+.locacao-aviso {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    color: #92400e;
+}
+
+.locacao-aviso {
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.locacao-lista-ok {
+    color: #166534;
+    font-size: 14px;
+    font-weight: 600;
+}
+
 /* Termo: só aparece na impressão */
 
 .termo-impressao {
@@ -224,6 +263,21 @@
 
     .termo-impressao .termo-sub {
         margin-bottom: 10px;
+    }
+
+    .termo-impressao h2 {
+        font-size: 13px;
+        margin: 12px 0 6px;
+        text-transform: uppercase;
+    }
+
+    .termo-regras p {
+        margin: 0 0 4px;
+        text-align: justify;
+    }
+
+    .termo-assinaturas {
+        break-inside: avoid;
     }
 
     .termo-impressao dl {
