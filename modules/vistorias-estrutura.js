@@ -123,13 +123,16 @@ const ANDAR_34 = {
             // id mantido do cadastro anterior ("Salão gourmet")
             // Total de 42 itens confirmado pelo Eder em 29/12/2026
             // (bate com a soma das quantidades do PDF)
+            // + 3 puffs do termo de responsabilidade, confirmados pelo
+            // Eder em 29/12/2026: total de 45 itens
             id: "salao-gourmet",
             nome: "Espaço Gourmet",
-            detalhe: "Inventário confirmado: 42 itens",
+            detalhe: "Inventário confirmado: 45 itens",
             categoria: "civil",
             itens: [
                 movel("sofas", "Sofás estofados", "6"),
                 movel("poltronas-cinza", "Poltronas cinza", "6"),
+                movel("puffs", "Puffs", "3"),
                 movel("cadeiras-marrons", "Cadeiras marrons", "8"),
                 movel("mesas-quadradas", "Mesas quadradas de madeira", "2"),
                 movel("mesas-centro", "Mesas de centro de madeira", "6"),
