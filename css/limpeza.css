@@ -77,15 +77,6 @@
     gap: 20px;
 }
 
-.limpeza-aviso {
-    padding: 12px 16px;
-    border-left: 4px solid #f59e0b;
-    border-radius: 8px;
-    background: #fffbeb;
-    color: #92400e;
-    font-size: 14px;
-}
-
 .campo-automatico {
     display: block;
     min-height: 46px;
@@ -253,12 +244,14 @@
 }
 
 #lista-limpezas .acordeao-cabecalho,
-#lista-solicitacoes .acordeao-cabecalho {
+#lista-solicitacoes .acordeao-cabecalho,
+#lista-equipamentos-limpeza .acordeao-cabecalho {
     min-height: 60px;
 }
 
 #lista-limpezas .acordeao-titulo small,
-#lista-solicitacoes .acordeao-titulo small {
+#lista-solicitacoes .acordeao-titulo small,
+#lista-equipamentos-limpeza .acordeao-titulo small {
     display: block;
     margin-top: 2px;
     color: var(--cinza);
@@ -373,7 +366,8 @@
     display: contents;
 }
 
-#mensagem-material {
+#mensagem-material,
+#mensagem-equipamento {
     margin: 0 0 16px;
 }
 
@@ -611,17 +605,67 @@
     list-style: none;
 }
 
-.limpeza-legenda li {
-    padding: 5px 12px;
-    border-radius: 999px;
-    font-size: 13px;
-    font-weight: 600;
+.limpeza-legenda {
+    margin-bottom: 16px;
 }
 
-.limpeza-legenda .bom { background: #d1fae5; color: #065f46; }
-.limpeza-legenda .manutencao { background: #fef3c7; color: #92400e; }
-.limpeza-legenda .danificado { background: #fee2e2; color: #991b1b; }
-.limpeza-legenda .substituir { background: #ede9fe; color: #5b21b6; }
+.limpeza-legenda button {
+    min-height: 44px;
+    padding: 5px 14px;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.limpeza-legenda button[aria-pressed="true"] {
+    border-color: currentColor;
+}
+
+.limpeza-legenda button:focus-visible {
+    outline: 2px solid var(--destaque);
+    outline-offset: 2px;
+}
+
+.equipamento-situacao {
+    flex-shrink: 0;
+    max-width: 110px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.limpeza-legenda .bom,
+.equipamento-situacao.bom { background: #d1fae5; color: #065f46; }
+
+.limpeza-legenda .manutencao,
+.equipamento-situacao.manutencao { background: #fef3c7; color: #92400e; }
+
+.limpeza-legenda .danificado,
+.equipamento-situacao.danificado { background: #fee2e2; color: #991b1b; }
+
+.limpeza-legenda .substituir,
+.equipamento-situacao.substituir { background: #ede9fe; color: #5b21b6; }
+
+.acordeao-grupo.desativado .acordeao-titulo {
+    color: var(--cinza);
+}
+
+.campo-com-botao {
+    display: flex;
+    gap: 8px;
+}
+
+.campo-com-botao input {
+    flex: 1;
+    min-width: 0;
+}
 
 /* TABLETS E CELULARES */
 

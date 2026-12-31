@@ -13,12 +13,6 @@
 
     </header>
 
-    <!-- Telas que ainda não gravam no Supabase -->
-    <p class="limpeza-aviso" role="note"
-        data-tela="equipamentos" hidden>
-        Módulo em implantação: por enquanto nada é salvo nesta tela.
-    </p>
-
     <!-- GUARDADAS NESTE APARELHO, AINDA NÃO ENVIADAS -->
 
     <section id="limpezas-pendentes" class="card" data-tela="registrar historico" hidden>
@@ -178,24 +172,6 @@
             Mostrar mais
         </button>
 
-        <dialog id="visor-limpeza" class="visor-fotos" aria-label="Visualizar foto">
-
-            <div class="visor-area">
-                <img class="visor-imagem" alt="">
-            </div>
-
-            <p class="visor-legenda"></p>
-
-            <div class="visor-barra">
-                <button type="button" id="visor-limpeza-anterior" class="visor-navegar"
-                    aria-label="Foto anterior">‹</button>
-                <button type="button" id="visor-limpeza-fechar" class="visor-botao">Fechar</button>
-                <button type="button" id="visor-limpeza-proxima" class="visor-navegar"
-                    aria-label="Próxima foto">›</button>
-            </div>
-
-        </dialog>
-
     </section>
 
     <!-- SOLICITAR MATERIAIS -->
@@ -314,6 +290,26 @@
 
     </section>
 
+    <!-- VISUALIZADOR DE FOTOS (histórico e equipamentos) -->
+
+    <dialog id="visor-limpeza" class="visor-fotos" aria-label="Visualizar foto">
+
+        <div class="visor-area">
+            <img class="visor-imagem" alt="">
+        </div>
+
+        <p class="visor-legenda"></p>
+
+        <div class="visor-barra">
+            <button type="button" id="visor-limpeza-anterior" class="visor-navegar"
+                aria-label="Foto anterior">‹</button>
+            <button type="button" id="visor-limpeza-fechar" class="visor-botao">Fechar</button>
+            <button type="button" id="visor-limpeza-proxima" class="visor-navegar"
+                aria-label="Próxima foto">›</button>
+        </div>
+
+    </dialog>
+
     <dialog id="previa-solicitacao" class="previa-solicitacao"
         aria-labelledby="titulo-previa-solicitacao">
 
@@ -428,26 +424,115 @@
 
     <!-- CONTROLE DE EQUIPAMENTOS -->
 
+    <div class="limpeza-grupo" data-tela="equipamentos" hidden>
+
+        <section id="cadastro-equipamento" class="card" hidden>
+
+            <h2 id="titulo-cadastro-equipamento">Novo equipamento</h2>
+
+            <form id="form-equipamento" novalidate>
+
+                <div class="form-grid">
+
+                    <div class="campo">
+                        <label for="equipamento-nome">Nome</label>
+                        <input type="text" id="equipamento-nome" maxlength="100"
+                            autocomplete="off">
+                    </div>
+
+                    <div class="campo">
+                        <label for="equipamento-quantidade">Quantidade</label>
+                        <input type="number" id="equipamento-quantidade" min="1" max="999"
+                            step="1" inputmode="numeric">
+                    </div>
+
+                    <div class="campo">
+                        <label for="equipamento-status">Situação</label>
+                        <select id="equipamento-status"></select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="equipamento-condicao">Condição (opcional)</label>
+                        <input type="text" id="equipamento-condicao" maxlength="200"
+                            autocomplete="off" placeholder="Ex.: cabo gasto">
+                    </div>
+
+                    <div class="campo">
+                        <label for="equipamento-verificado">Última verificação</label>
+                        <div class="campo-com-botao">
+                            <input type="date" id="equipamento-verificado">
+                            <button type="button" id="btn-verificado-hoje"
+                                class="btn-secundario">Hoje</button>
+                        </div>
+                    </div>
+
+                    <div class="campo campo-completo">
+                        <label for="equipamento-observacoes">Observações</label>
+                        <textarea id="equipamento-observacoes" rows="3" maxlength="1000"
+                            placeholder="Se houver"></textarea>
+                    </div>
+
+                    <div class="campo campo-completo">
+
+                        <span class="rotulo-campo">Fotografias</span>
+
+                        <div class="fotos-manutencao-botoes">
+
+                            <label class="btn-foto">
+                                <span aria-hidden="true">📷</span> Tirar foto
+                                <input type="file" id="equipamento-camera" class="entrada-foto"
+                                    accept="image/*" capture="environment">
+                            </label>
+
+                            <label class="btn-foto btn-foto-galeria">
+                                <span aria-hidden="true">🖼</span> Galeria
+                                <input type="file" id="equipamento-galeria" class="entrada-foto"
+                                    accept="image/*" multiple>
+                            </label>
+
+                        </div>
+
+                        <div id="equipamento-previa" class="fotos-previa"></div>
+
+                        <small id="aviso-equipamento-fotos" role="status"></small>
+
+                    </div>
+
+                </div>
+
+                <p id="erro-equipamento" class="limpeza-mensagem" role="alert"></p>
+
+                <div class="form-acoes">
+                    <button type="button" id="btn-cancelar-equipamento" class="btn-secundario">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-salvar-equipamento" class="btn-primario">
+                        Salvar equipamento
+                    </button>
+                </div>
+
+            </form>
+
+        </section>
+
+    </div>
+
     <section class="card" data-tela="equipamentos" hidden>
 
         <div class="materiais-topo">
             <h2>Equipamentos da limpeza</h2>
-            <button type="button" id="btn-novo-equipamento-limpeza" class="btn-primario" disabled>
+            <button type="button" id="btn-novo-equipamento-limpeza" class="btn-primario" hidden>
                 + Novo equipamento
             </button>
         </div>
 
-        <ul class="limpeza-legenda" aria-label="Situações possíveis">
-            <li class="bom">Bom estado</li>
-            <li class="manutencao">Necessita manutenção</li>
-            <li class="danificado">Danificado</li>
-            <li class="substituir">Necessita substituição</li>
-        </ul>
+        <p id="mensagem-equipamento" class="limpeza-mensagem" role="status"></p>
 
-        <div class="estado-vazio">
-            <span aria-hidden="true">🧰</span>
-            <h3>Nenhum equipamento cadastrado</h3>
-            <p>Os equipamentos aparecerão aqui, com condição e última verificação.</p>
+        <ul id="situacoes-equipamentos" class="limpeza-legenda"
+            aria-label="Filtrar por situação"></ul>
+
+        <div id="lista-equipamentos-limpeza">
+            <p class="historico-aviso">Carregando equipamentos...</p>
         </div>
 
     </section>
