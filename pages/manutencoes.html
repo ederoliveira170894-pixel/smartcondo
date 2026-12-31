@@ -1,4 +1,9 @@
 
+<!-- Uma página, duas telas (escolhidas em modules/manutencoes.js):
+     "registro"  → menu Manutenções: só o formulário
+     "historico" → menu Histórico: indicadores, filtros e lista
+                   (o formulário só aparece para editar) -->
+
 <section id="modulo-manutencoes">
 
     <!-- CABEÇALHO -->
@@ -6,19 +11,15 @@
     <header class="manutencoes-header">
 
         <div>
-            <h1>Manutenções</h1>
-            <p>Controle de manutenções do condomínio</p>
+            <h1 id="titulo-tela-manutencoes">Manutenções</h1>
+            <p id="subtitulo-tela-manutencoes">Registro de manutenções do condomínio</p>
         </div>
-
-        <button id="btn-nova-manutencao" class="btn-primario">
-            + Nova manutenção
-        </button>
 
     </header>
 
     <!-- INDICADORES -->
 
-    <section class="manutencoes-indicadores">
+    <section class="manutencoes-indicadores" data-tela="historico" hidden>
 
         <article class="indicador amarelo">
             <p>Pendentes</p>
@@ -40,6 +41,15 @@
             <h2 id="total-concluidas">—</h2>
         </article>
 
+    </section>
+
+    <!-- Perfil que só consulta (administração) -->
+
+    <section id="aviso-sem-registro" class="card" hidden>
+        <p>
+            Seu perfil não registra manutenções. Para consultar e comentar,
+            use o menu <strong>Histórico de manutenções</strong>.
+        </p>
     </section>
 
     <!-- FORMULÁRIO DE CADASTRO -->
@@ -350,7 +360,7 @@
 
     <!-- PESQUISA E FILTROS -->
 
-    <section class="card filtros-manutencoes">
+    <section class="card filtros-manutencoes" data-tela="historico" hidden>
 
         <input
             type="search"
@@ -389,30 +399,24 @@
 
     <!-- HISTÓRICO -->
 
-    <section class="card painel-historico-manutencoes">
+    <section id="painel-historico-manutencoes" class="card" data-tela="historico" hidden>
 
-        <!-- Começa recolhido: toque na seta para ver a lista -->
-        <details id="painel-historico-manutencoes">
+        <div class="historico-topo">
+            <h2>Manutenções registradas</h2>
+            <span id="contador-manutencoes" class="contador-historico"></span>
+        </div>
 
-            <summary>
-                <span class="seta-historico" aria-hidden="true"></span>
-                <h2>Histórico de manutenções</h2>
-                <span id="contador-manutencoes" class="contador-historico"></span>
-            </summary>
+        <div id="lista-manutencoes">
 
-            <div id="lista-manutencoes">
+            <div class="estado-vazio">
 
-                <div class="estado-vazio">
+                <span>⚙</span>
 
-                    <span>⚙</span>
-
-                    <h3>Carregando manutenções...</h3>
-
-                </div>
+                <h3>Carregando manutenções...</h3>
 
             </div>
 
-        </details>
+        </div>
 
     </section>
 

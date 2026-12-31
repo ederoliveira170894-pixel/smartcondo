@@ -20,7 +20,7 @@
 
     <!-- ?v= : mudar a cada publicação (também em js/painel.js), para o
          navegador não misturar arquivos novos com antigos -->
-    <link rel="stylesheet" href="../css/painel.css?v=20261231b">
+    <link rel="stylesheet" href="../css/painel.css?v=20261231c">
     <link rel="stylesheet" href="../css/vistorias.css">
     <link rel="stylesheet" href="../css/locacoes.css">
 </head>
@@ -54,6 +54,18 @@
 
                     <button class="menu-item" id="menu-manutencoes">
                         Manutenções
+                    </button>
+
+                    <button class="menu-item menu-item-icone" id="menu-historico-manutencoes" disabled>
+                        <svg viewBox="0 0 24 24" width="16" height="16"
+                            fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round"
+                            aria-hidden="true">
+                            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                            <path d="M3 3v5h5"/>
+                            <path d="M12 7v5l3 2"/>
+                        </svg>
+                        Histórico de manutenções
                     </button>
 
                     <button class="menu-item" disabled>
@@ -248,7 +260,7 @@
 
     </main>
 
-    <script type="module" src="../js/painel.js?v=20261231b"></script>
+    <script type="module" src="../js/painel.js?v=20261231c"></script>
 
 </body>
 </html>

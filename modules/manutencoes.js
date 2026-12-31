@@ -37,7 +37,10 @@ const EXTENSAO_VIDEO = {
 const faltaColuna = error =>
     error?.code === "42703" || error?.code === "PGRST204";
 
-export async function iniciarManutencoes(vinculo) {
+// tela: "registro"  → menu Manutenções (só o formulário)
+//       "historico" → menu Histórico de manutenções (indicadores,
+//                     filtros e lista; a edição abre ali mesmo)
+export async function iniciarManutencoes(vinculo, tela = "registro") {
 
     const modulo = document.getElementById("modulo-manutencoes");
 
@@ -80,6 +83,8 @@ export async function iniciarManutencoes(vinculo) {
     const cacheHistorico = new Map();
 
     const elemento = id => modulo.querySelector(`#${id}`);
+
+    const telaHistorico = tela === "historico";
 
     const formulario = elemento("form-manutencao");
     const cadastro = elemento("cadastro-manutencao");
@@ -1048,7 +1053,18 @@ export async function iniciarManutencoes(vinculo) {
 
     // ESTADO INICIAL DOS CONTROLES
 
-    elemento("btn-nova-manutencao").disabled = !podeAbrir;
+    modulo.querySelectorAll('[data-tela="historico"]')
+        .forEach(secao => { secao.hidden = !telaHistorico; });
+
+    if (telaHistorico) {
+        elemento("titulo-tela-manutencoes").textContent = "Histórico de manutenções";
+        elemento("subtitulo-tela-manutencoes").textContent =
+            "Consulta e acompanhamento das manutenções registradas";
+    }
+
+    cadastro.hidden = telaHistorico || !podeAbrir;
+    elemento("aviso-sem-registro").hidden = telaHistorico || podeAbrir;
+
     botaoSalvar.disabled = !podeAbrir;
 
     // Quem não pode editar não escolhe o status
@@ -1294,23 +1310,8 @@ export async function iniciarManutencoes(vinculo) {
 
     botaoLimparEquipamento.addEventListener("click", () => selecionarEquipamento("", { manterAberto: true }));
 
-    // ABRIR FORMULÁRIO
-
-    elemento("btn-nova-manutencao")
-        .addEventListener("click", () => {
-
-            if (!podeAbrir || salvando) return;
-
-            limparFormulario();
-
-            cadastro.hidden = false;
-
-            cadastro.scrollIntoView({
-                behavior: "smooth"
-            });
-        });
-
-    // CANCELAR CADASTRO
+    // CANCELAR
+    // Registro: limpa o formulário. Histórico: fecha a edição.
 
     elemento("btn-cancelar-manutencao")
         .addEventListener("click", () => {
@@ -1319,8 +1320,14 @@ export async function iniciarManutencoes(vinculo) {
 
             limparFormulario();
 
-            cadastro.hidden = true;
+            cadastro.hidden = telaHistorico;
         });
+
+    function mostrarMensagem(texto, sucesso = false) {
+
+        mensagem.textContent = texto;
+        mensagem.classList.toggle("sucesso", sucesso);
+    }
 
     function limparFormulario() {
 
@@ -1337,7 +1344,7 @@ export async function iniciarManutencoes(vinculo) {
 
         manutencaoEmEdicao = null;
 
-        mensagem.textContent = "";
+        mostrarMensagem("");
 
         tituloCadastro.textContent = "Registrar nova manutenção";
 
@@ -1353,6 +1360,8 @@ export async function iniciarManutencoes(vinculo) {
         if (!podeAbrir || salvando) return;
 
         if (manutencaoEmEdicao && !podeEditar) return;
+
+        mostrarMensagem("");
 
         // Concluída enquanto o formulário estava aberto: não edita mais
         if (manutencaoEmEdicao && manutencoes.find(
@@ -1502,9 +1511,20 @@ export async function iniciarManutencoes(vinculo) {
                 }
             }
 
+            const editou = Boolean(manutencaoEmEdicao);
+
             limparFormulario();
 
-            cadastro.hidden = true;
+            if (editou) {
+
+                cadastro.hidden = true;
+
+            } else {
+
+                // O formulário continua aberto para o próximo registro
+                mostrarMensagem("Manutenção registrada. Ela já está em " +
+                    "Histórico de manutenções.", true);
+            }
 
             await carregarManutencoes();
 
@@ -2697,38 +2717,17 @@ export async function iniciarManutencoes(vinculo) {
 
     // EVENTOS DOS FILTROS
 
-    // Ao pesquisar ou filtrar, o histórico abre sozinho
-    // para mostrar o resultado
-    const painelHistorico = elemento("painel-historico-manutencoes");
-
-    function filtrar() {
-
-        painelHistorico.open = true;
-
-        renderizarManutencoes();
-    }
-
-    // Fechou o histórico geral: ao reabrir, tudo volta recolhido
-    painelHistorico.addEventListener("toggle", () => {
-
-        if (painelHistorico.open) return;
-
-        manutencaoAberta = null;
-
-        recolherCartoes();
-    });
-
     elemento("pesquisa-manutencao")
-        .addEventListener("input", filtrar);
+        .addEventListener("input", renderizarManutencoes);
 
     elemento("filtro-status")
-        .addEventListener("change", filtrar);
+        .addEventListener("change", renderizarManutencoes);
 
     elemento("filtro-prioridade")
-        .addEventListener("change", filtrar);
+        .addEventListener("change", renderizarManutencoes);
 
     filtroEquipamento
-        .addEventListener("change", filtrar);
+        .addEventListener("change", renderizarManutencoes);
 
     // CARREGAMENTO INICIAL
     // Equipamentos primeiro: a lista mostra o nome de cada um

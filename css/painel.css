@@ -128,6 +128,17 @@ button:focus-visible {
     opacity: 0.75;
 }
 
+/* Item do menu com ícone */
+.menu-item-icone {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.menu-item-icone svg {
+    flex-shrink: 0;
+}
+
 .sidebar-footer {
     margin-top: auto;
     padding: 30px 10px 5px;
@@ -547,6 +558,11 @@ button:focus-visible {
     margin-top: 14px;
 }
 
+#mensagem-manutencao.sucesso {
+    color: #047857;
+    font-weight: 600;
+}
+
 #mensagem-manutencao:empty {
     display: none;
 }
@@ -745,7 +761,23 @@ button:focus-visible {
     font-size: 13px;
 }
 
-/* HISTÓRICO DE MANUTENÇÕES (recolhível pela seta) */
+/* HISTÓRICO DE MANUTENÇÕES (aba própria, sempre aberto) */
+
+.historico-topo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--borda);
+}
+
+.historico-topo h2 {
+    flex: 1;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+/* Histórico recolhível pela seta (Locações) */
 
 .painel-historico-manutencoes summary {
     display: flex;
@@ -984,10 +1016,6 @@ button:focus-visible {
 
     .manutencoes-header h1 {
         font-size: 22px;
-    }
-
-    #btn-nova-manutencao {
-        width: 100%;
     }
 
     .card {

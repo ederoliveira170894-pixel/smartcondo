@@ -8,7 +8,7 @@ import {
 
 import {
     iniciarManutencoes
-} from "../modules/manutencoes.js?v=20261231b";
+} from "../modules/manutencoes.js?v=20261231c";
 
 import {
     iniciarVistorias
@@ -133,7 +133,22 @@ function configurarMenu() {
 
         menuManutencoes.addEventListener(
             "click",
-            abrirManutencoes
+            () => abrirManutencoes("registro")
+        );
+    }
+
+    // Histórico: mesmos perfis e mesma página de Manutenções
+
+    const menuHistorico =
+        document.getElementById("menu-historico-manutencoes");
+
+    menuHistorico.disabled = !autorizado;
+
+    if (autorizado) {
+
+        menuHistorico.addEventListener(
+            "click",
+            () => abrirManutencoes("historico")
         );
     }
 
@@ -195,8 +210,9 @@ function abrirInicio() {
 }
 
 // ABRIR MÓDULO DE MANUTENÇÕES
+// tela: "registro" (formulário) ou "historico" (consulta)
 
-async function abrirManutencoes() {
+async function abrirManutencoes(tela) {
 
     if (!vinculoAtual) return;
 
@@ -218,7 +234,9 @@ async function abrirManutencoes() {
 
     const conteudo = document.querySelector(".conteudo");
 
-    ativarMenu("menu-manutencoes");
+    ativarMenu(tela === "historico"
+        ? "menu-historico-manutencoes"
+        : "menu-manutencoes");
 
     conteudo.innerHTML = `
         <div class="card">
@@ -229,7 +247,7 @@ async function abrirManutencoes() {
     try {
 
         const resposta = await fetch(
-            "./manutencoes.html?v=20261231b"
+            "./manutencoes.html?v=20261231c"
         );
 
         if (!resposta.ok) {
@@ -249,7 +267,7 @@ async function abrirManutencoes() {
 
         // Inicializar funções do módulo
 
-        await iniciarManutencoes(vinculoAtual);
+        await iniciarManutencoes(vinculoAtual, tela);
 
     } catch (error) {
 
