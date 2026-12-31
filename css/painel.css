@@ -1069,11 +1069,6 @@ button:focus-visible {
     overflow-wrap: anywhere;
 }
 
-.equipamento-escolhido-nome.sem-equipamento {
-    font-weight: 500;
-    color: var(--cinza);
-}
-
 .btn-limpar-equipamento {
     flex-shrink: 0;
     padding: 6px 12px;
@@ -1100,7 +1095,7 @@ button:focus-visible {
     padding: 0;
     margin: 0;
     flex-shrink: 0;
-    accent-color: var(--primaria);
+    accent-color: #2563eb;
 }
 
 .acordeao-opcao {
@@ -1127,11 +1122,6 @@ button:focus-visible {
 .acordeao-opcao:has(input:focus-visible) {
     outline: 2px solid var(--destaque);
     outline-offset: -2px;
-}
-
-.opcao-nenhum {
-    color: var(--cinza);
-    border-bottom: 1px solid var(--borda);
 }
 
 /* Categoria */
@@ -1168,6 +1158,7 @@ button:focus-visible {
 }
 
 .acordeao-icone {
+    flex-shrink: 0;
     width: 24px;
     text-align: center;
     font-size: 17px;
@@ -1175,9 +1166,11 @@ button:focus-visible {
 
 .acordeao-titulo {
     flex: 1;
+    min-width: 0;
 }
 
 .acordeao-contagem {
+    flex-shrink: 0;
     min-width: 24px;
     padding: 1px 8px;
     border-radius: 999px;
@@ -1193,6 +1186,7 @@ button:focus-visible {
 }
 
 .acordeao-seta {
+    flex-shrink: 0;
     display: grid;
     place-items: center;
     width: 28px;
@@ -1215,30 +1209,19 @@ button:focus-visible {
     transform: translateY(2px) rotate(-135deg);
 }
 
-/* Abre e fecha com animação suave (altura automática) */
-
-.acordeao-painel {
-    display: grid;
-    grid-template-rows: 0fr;
-    transition: grid-template-rows 0.22s ease;
-}
+/* Recolhido = atributo hidden (posto pelo JavaScript);
+   aqui só a animação de abrir */
 
 .acordeao-grupo.aberto .acordeao-painel {
-    grid-template-rows: 1fr;
-}
-
-.acordeao-opcoes {
-    min-height: 0;
-    overflow: hidden;
-    visibility: hidden;
-    /* some só depois que a animação de fechar termina */
-    transition: visibility 0s linear 0.22s;
-}
-
-.acordeao-grupo.aberto .acordeao-opcoes {
     border-top: 1px dashed var(--borda);
-    visibility: visible;
-    transition-delay: 0s;
+    animation: acordeao-abrir 0.2s ease;
+}
+
+@keyframes acordeao-abrir {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
 }
 
 /* Recuo das opções dentro da categoria */
@@ -1254,8 +1237,9 @@ button:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
 
-    .acordeao-painel,
+    .acordeao-grupo.aberto .acordeao-painel,
     .acordeao-seta::before {
+        animation: none;
         transition: none;
     }
 }

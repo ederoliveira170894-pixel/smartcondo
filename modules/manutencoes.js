@@ -1071,6 +1071,7 @@ export async function iniciarManutencoes(vinculo) {
     ];
 
     const acordeao = elemento("acordeao-equipamentos");
+    const resumoEquipamento = elemento("equipamento-escolhido");
     const nomeEscolhido = elemento("equipamento-escolhido-nome");
     const iconeEscolhido = elemento("equipamento-escolhido-icone");
     const botaoLimparEquipamento = elemento("btn-limpar-equipamento");
@@ -1134,10 +1135,10 @@ export async function iniciarManutencoes(vinculo) {
         });
     }
 
-    function criarOpcaoEquipamento(id, nome, classe) {
+    function criarOpcaoEquipamento(id, nome) {
 
         const opcao = document.createElement("label");
-        opcao.className = classe ? `acordeao-opcao ${classe}` : "acordeao-opcao";
+        opcao.className = "acordeao-opcao";
 
         const radio = document.createElement("input");
         radio.type = "radio";
@@ -1145,7 +1146,7 @@ export async function iniciarManutencoes(vinculo) {
         radio.value = id;
 
         radio.addEventListener("change", () => {
-            if (radio.checked) selecionarEquipamento(id, { sugerirCategoria: true });
+            if (radio.checked) selecionarEquipamento(id, { sugerirCategoria: true, manterAberto: true });
         });
 
         opcao.append(radio, criarTexto("span", nome));
@@ -1155,9 +1156,7 @@ export async function iniciarManutencoes(vinculo) {
 
     function montarAcordeao(ativos) {
 
-        acordeao.replaceChildren(
-            criarOpcaoEquipamento("", "Nenhum / não se aplica", "opcao-nenhum")
-        );
+        acordeao.replaceChildren();
 
         GRUPOS_EQUIPAMENTO.forEach(g => {
 
@@ -1190,11 +1189,12 @@ export async function iniciarManutencoes(vinculo) {
                 seta
             );
 
-            // Painel recolhido: fora da navegação pelo teclado (inert)
+            // Painel recolhido com "hidden": some e sai da navegação pelo
+            // teclado mesmo se o CSS do navegador estiver desatualizado
             const painel = document.createElement("div");
             painel.className = "acordeao-painel";
             painel.id = idPainel;
-            painel.inert = true;
+            painel.hidden = true;
 
             const opcoes = document.createElement("div");
             opcoes.className = "acordeao-opcoes";
@@ -1223,7 +1223,7 @@ export async function iniciarManutencoes(vinculo) {
 
         secao.classList.toggle("aberto", abrir);
         secao.querySelector(".acordeao-cabecalho").setAttribute("aria-expanded", String(abrir));
-        secao.querySelector(".acordeao-painel").inert = !abrir;
+        secao.querySelector(".acordeao-painel").hidden = !abrir;
     }
 
     // Só uma categoria aberta por vez; clicar de novo recolhe
@@ -1255,15 +1255,16 @@ export async function iniciarManutencoes(vinculo) {
         });
     }
 
-    // Escolhe (ou limpa, com id vazio) o equipamento / área
-    function selecionarEquipamento(id, { sugerirCategoria = false } = {}) {
+    // Escolhe (ou limpa, com id vazio) o equipamento / área.
+    // manterAberto: a categoria continua aberta, com a bolinha à vista
+    function selecionarEquipamento(id, { sugerirCategoria = false, manterAberto = false } = {}) {
 
         campoEquipamento.value = id || "";
 
         const equipamento = id ? equipamentos.get(id) : null;
 
-        let nome = "Nenhum / não se aplica";
-        let icone = "—";
+        let nome = "";
+        let icone = "";
 
         if (id) {
 
@@ -1276,12 +1277,14 @@ export async function iniciarManutencoes(vinculo) {
         }
 
         nomeEscolhido.textContent = nome;
-        nomeEscolhido.classList.toggle("sem-equipamento", !id);
         iconeEscolhido.textContent = icone;
-        botaoLimparEquipamento.hidden = !id;
+
+        // Sem equipamento: a faixa da seleção nem aparece
+        resumoEquipamento.hidden = !id;
 
         marcarSelecao();
-        recolherGrupos();
+
+        if (!manterAberto) recolherGrupos();
 
         // Sugere a categoria da manutenção (se ainda não escolhida)
         if (sugerirCategoria && equipamento && !campoCategoria.value) {
@@ -1289,7 +1292,7 @@ export async function iniciarManutencoes(vinculo) {
         }
     }
 
-    botaoLimparEquipamento.addEventListener("click", () => selecionarEquipamento(""));
+    botaoLimparEquipamento.addEventListener("click", () => selecionarEquipamento("", { manterAberto: true }));
 
     // ABRIR FORMULÁRIO
 
@@ -1329,7 +1332,7 @@ export async function iniciarManutencoes(vinculo) {
 
         limparVideoFormulario();
 
-        // O reset não limpa o campo oculto: volta para "Nenhum"
+        // O reset não limpa o campo oculto: tira a seleção
         selecionarEquipamento("");
 
         manutencaoEmEdicao = null;

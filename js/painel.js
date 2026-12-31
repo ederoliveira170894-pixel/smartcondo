@@ -8,7 +8,7 @@ import {
 
 import {
     iniciarManutencoes
-} from "../modules/manutencoes.js";
+} from "../modules/manutencoes.js?v=20261231b";
 
 import {
     iniciarVistorias
@@ -229,7 +229,7 @@ async function abrirManutencoes() {
     try {
 
         const resposta = await fetch(
-            "./manutencoes.html"
+            "./manutencoes.html?v=20261231b"
         );
 
         if (!resposta.ok) {

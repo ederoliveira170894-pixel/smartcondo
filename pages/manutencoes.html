@@ -102,19 +102,18 @@
                         role="group"
                         aria-labelledby="rotulo-equipamento">
 
-                        <!-- Seleção atual -->
-                        <div class="equipamento-escolhido" aria-live="polite">
+                        <!-- Seleção atual (só aparece com um equipamento escolhido) -->
+                        <div class="equipamento-escolhido" id="equipamento-escolhido"
+                            aria-live="polite" hidden>
 
                             <span class="equipamento-escolhido-icone" id="equipamento-escolhido-icone"
-                                aria-hidden="true">—</span>
+                                aria-hidden="true"></span>
 
                             <span id="equipamento-escolhido-nome"
-                                class="equipamento-escolhido-nome sem-equipamento">
-                                Nenhum / não se aplica
-                            </span>
+                                class="equipamento-escolhido-nome"></span>
 
                             <button type="button" id="btn-limpar-equipamento"
-                                class="btn-limpar-equipamento" hidden>
+                                class="btn-limpar-equipamento">
                                 Limpar
                             </button>
 
