@@ -8,7 +8,7 @@ import {
 
 import {
     iniciarManutencoes
-} from "../modules/manutencoes.js?v=20261231d";
+} from "../modules/manutencoes.js?v=20261231f";
 
 import {
     iniciarVistorias
@@ -17,6 +17,18 @@ import {
 import {
     iniciarLocacoes
 } from "../modules/locacoes.js";
+
+import {
+    iniciarLimpeza
+} from "../modules/limpeza.js?v=20261231f";
+
+import {
+    TELAS_LIMPEZA
+} from "../modules/limpeza-estrutura.js?v=20261231f";
+
+import {
+    iniciarFilaLimpeza
+} from "../modules/limpeza-fila.js?v=20261231f";
 
 // Locações: dados pessoais do morador (a limpeza não acessa;
 // a mesma regra é aplicada no banco, script 09)
@@ -104,6 +116,12 @@ async function iniciarPainel() {
     // Liberar painel
 
     document.getElementById("painel").hidden = false;
+
+    // Envia limpezas guardadas neste aparelho sem internet
+
+    if (TELAS_LIMPEZA.registrar.perfis.includes(vinculoAtual.perfil)) {
+        iniciarFilaLimpeza(vinculoAtual.condominio_id, usuario.id);
+    }
 }
 
 // CONFIGURAÇÃO DO MENU
@@ -113,14 +131,15 @@ function configurarMenu() {
     document.getElementById("menu-inicio")
         .addEventListener("click", abrirInicio);
 
+    // A encarregada (perfil limpeza) usa só o módulo Limpeza
+
     const menuManutencoes =
         document.getElementById("menu-manutencoes");
 
     const perfisAutorizados = [
         "administrador",
         "zelador",
-        "administracao",
-        "limpeza"
+        "administracao"
     ];
 
     const autorizado = perfisAutorizados.includes(
@@ -181,6 +200,53 @@ function configurarMenu() {
             abrirLocacoes
         );
     }
+
+    configurarMenuLimpeza();
+}
+
+// SUBMENU LIMPEZA
+// Cada perfil vê só as telas permitidas em TELAS_LIMPEZA
+
+function configurarMenuLimpeza() {
+
+    const menu = document.getElementById("menu-limpeza");
+    const grupo = document.getElementById("grupo-limpeza");
+    const submenu = document.getElementById("submenu-limpeza");
+
+    const liberados = [...submenu.querySelectorAll("[data-limpeza]")]
+        .filter(botao => TELAS_LIMPEZA[botao.dataset.limpeza]
+            .perfis.includes(vinculoAtual.perfil));
+
+    menu.disabled = liberados.length === 0;
+
+    liberados.forEach(botao => {
+
+        botao.hidden = false;
+
+        botao.addEventListener(
+            "click",
+            () => abrirLimpeza(botao)
+        );
+    });
+
+    menu.addEventListener("click", () => {
+
+        submenu.hidden = !submenu.hidden;
+
+        menu.setAttribute("aria-expanded", String(!submenu.hidden));
+    });
+
+    // No celular o menu é uma linha que rola para o lado:
+    // o submenu fica logo abaixo dela
+    const celular = window.matchMedia("(max-width: 768px)");
+
+    const posicionar = () => celular.matches
+        ? grupo.closest(".menu").after(submenu)
+        : grupo.append(submenu);
+
+    celular.addEventListener("change", posicionar);
+
+    posicionar();
 }
 
 // DESTACAR MENU SELECIONADO
@@ -219,8 +285,7 @@ async function abrirManutencoes(tela) {
     const perfisAutorizados = [
         "administrador",
         "zelador",
-        "administracao",
-        "limpeza"
+        "administracao"
     ];
 
     if (!perfisAutorizados.includes(vinculoAtual.perfil)) {
@@ -247,7 +312,7 @@ async function abrirManutencoes(tela) {
     try {
 
         const resposta = await fetch(
-            "./manutencoes.html?v=20261231d"
+            "./manutencoes.html?v=20261231f"
         );
 
         if (!resposta.ok) {
@@ -398,6 +463,66 @@ async function abrirLocacoes() {
         conteudo.innerHTML = `
             <div class="card">
                 <h2>Erro ao carregar locações</h2>
+                <p>
+                    Não foi possível abrir o módulo.
+                    Verifique os arquivos do sistema.
+                </p>
+            </div>
+        `;
+    }
+}
+
+// ABRIR MÓDULO DE LIMPEZA
+
+async function abrirLimpeza(botao) {
+
+    const tela = botao.dataset.limpeza;
+
+    if (!vinculoAtual ||
+        !TELAS_LIMPEZA[tela].perfis.includes(vinculoAtual.perfil)) return;
+
+    const requisicao = ++requisicaoAtual;
+
+    const conteudo = document.querySelector(".conteudo");
+
+    // Destaca o menu Limpeza e a tela aberta
+    ativarMenu("menu-limpeza");
+
+    botao.classList.add("ativo");
+
+    conteudo.innerHTML = `
+        <div class="card">
+            <p>Carregando limpeza...</p>
+        </div>
+    `;
+
+    try {
+
+        const resposta = await fetch("./limpeza.html?v=20261231f");
+
+        if (!resposta.ok) {
+            throw new Error(`Erro HTTP: ${resposta.status}`);
+        }
+
+        const html = await resposta.text();
+
+        if (requisicao !== requisicaoAtual) return;
+
+        if (document.getElementById("painel").hidden) return;
+
+        conteudo.innerHTML = html;
+
+        await iniciarLimpeza(vinculoAtual, tela);
+
+    } catch (error) {
+
+        if (requisicao !== requisicaoAtual) return;
+
+        console.error("Erro ao carregar limpeza:", error);
+
+        conteudo.innerHTML = `
+            <div class="card">
+                <h2>Erro ao carregar limpeza</h2>
                 <p>
                     Não foi possível abrir o módulo.
                     Verifique os arquivos do sistema.

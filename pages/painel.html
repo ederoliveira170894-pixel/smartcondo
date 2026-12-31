@@ -20,9 +20,10 @@
 
     <!-- ?v= : mudar a cada publicação (também em js/painel.js), para o
          navegador não misturar arquivos novos com antigos -->
-    <link rel="stylesheet" href="../css/painel.css?v=20261231d">
+    <link rel="stylesheet" href="../css/painel.css?v=20261231f">
     <link rel="stylesheet" href="../css/vistorias.css">
     <link rel="stylesheet" href="../css/locacoes.css">
+    <link rel="stylesheet" href="../css/limpeza.css?v=20261231f">
 </head>
 
 <body>
@@ -84,9 +85,63 @@
                         Empresas terceirizadas
                     </button>
 
-                    <button class="menu-item" disabled>
-                        Limpeza
-                    </button>
+                    <!-- LIMPEZA: abre e fecha o submenu -->
+
+                    <div class="menu-grupo" id="grupo-limpeza">
+
+                        <button class="menu-item menu-expansivo" id="menu-limpeza"
+                            aria-expanded="false" aria-controls="submenu-limpeza" disabled>
+                            <span class="menu-expansivo-nome">Limpeza</span>
+                            <span class="menu-seta" aria-hidden="true"></span>
+                        </button>
+
+                        <div class="submenu" id="submenu-limpeza" hidden>
+
+                            <button class="menu-item menu-item-icone" data-limpeza="registrar" hidden>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h10"/></svg>
+                                Registrar limpeza
+                            </button>
+
+                            <button class="menu-item menu-item-icone" data-limpeza="historico" hidden>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+                                Histórico de limpeza
+                            </button>
+
+                            <button class="menu-item menu-item-icone" data-limpeza="solicitar" hidden>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12H19l2-8H6"/></svg>
+                                Solicitar materiais
+                            </button>
+
+                            <button class="menu-item menu-item-icone" data-limpeza="solicitacoes" hidden>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
+                                Histórico de solicitações
+                            </button>
+
+                            <button class="menu-item menu-item-icone" data-limpeza="materiais" hidden>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg>
+                                Cadastro de materiais
+                            </button>
+
+                            <button class="menu-item menu-item-icone" data-limpeza="equipamentos" hidden>
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16v12H4z"/><path d="M9 8V4h6v4M4 13h16M12 11v4"/></svg>
+                                Controle de equipamentos
+                            </button>
+
+                        </div>
+
+                    </div>
 
                     <button class="menu-item" disabled>
                         Equipe
@@ -260,7 +315,7 @@
 
     </main>
 
-    <script type="module" src="../js/painel.js?v=20261231d"></script>
+    <script type="module" src="../js/painel.js?v=20261231f"></script>
 
 </body>
 </html>

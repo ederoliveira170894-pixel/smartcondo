@@ -1,0 +1,300 @@
+
+<!-- Uma página, seis telas (submenu Limpeza): data-tela é escolhida
+     em modules/limpeza.js -->
+
+<section id="modulo-limpeza">
+
+    <header class="manutencoes-header">
+
+        <div>
+            <h1 id="titulo-limpeza">Limpeza</h1>
+            <p id="subtitulo-limpeza"></p>
+        </div>
+
+    </header>
+
+    <!-- Telas que ainda não gravam no Supabase -->
+    <p class="limpeza-aviso" role="note"
+        data-tela="solicitar solicitacoes materiais equipamentos" hidden>
+        Módulo em implantação: por enquanto nada é salvo nesta tela.
+    </p>
+
+    <!-- GUARDADAS NESTE APARELHO, AINDA NÃO ENVIADAS -->
+
+    <section id="limpezas-pendentes" class="card" data-tela="registrar historico" hidden>
+
+        <div class="materiais-topo">
+            <h2>Aguardando envio</h2>
+            <button type="button" id="btn-enviar-pendentes" class="btn-primario">
+                Enviar agora
+            </button>
+        </div>
+
+        <ul id="lista-limpezas-pendentes" class="limpeza-pendentes"></ul>
+
+        <p id="aviso-limpezas-pendentes" class="historico-aviso" role="status"></p>
+
+    </section>
+
+    <!-- REGISTRAR LIMPEZA -->
+
+    <section class="card" data-tela="registrar" hidden>
+
+        <h2>Dados da limpeza</h2>
+
+        <form id="form-limpeza">
+
+            <div class="form-grid">
+
+                <div class="campo">
+                    <label for="limpeza-pavimento">Pavimento</label>
+                    <select id="limpeza-pavimento">
+                        <option value="">Selecione</option>
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="limpeza-ambiente">Ambiente</label>
+                    <select id="limpeza-ambiente"></select>
+                </div>
+
+                <div class="campo">
+                    <span class="rotulo-campo">Responsável</span>
+                    <output id="limpeza-responsavel" class="campo-automatico">Carregando...</output>
+                    <small>Identificado pelo login.</small>
+                </div>
+
+                <div class="campo">
+                    <span class="rotulo-campo">Data e horário</span>
+                    <output id="limpeza-data" class="campo-automatico"></output>
+                    <small>Preenchidos automaticamente.</small>
+                </div>
+
+                <div class="campo campo-completo">
+                    <label for="limpeza-observacoes">Observações</label>
+                    <textarea id="limpeza-observacoes" rows="4" maxlength="2000"
+                        placeholder="Se houver"></textarea>
+                </div>
+
+                <div class="campo campo-completo">
+
+                    <span class="rotulo-campo">Fotografias</span>
+
+                    <div class="fotos-manutencao-botoes">
+
+                        <label class="btn-foto desativado">
+                            <span aria-hidden="true">📷</span> Tirar foto
+                            <input type="file" id="limpeza-camera" class="entrada-foto"
+                                accept="image/*" capture="environment" disabled>
+                        </label>
+
+                        <label class="btn-foto btn-foto-galeria desativado">
+                            <span aria-hidden="true">🖼</span> Galeria
+                            <input type="file" id="limpeza-galeria" class="entrada-foto"
+                                accept="image/*" multiple disabled>
+                        </label>
+
+                    </div>
+
+                    <div id="limpeza-previa" class="fotos-previa"></div>
+
+                    <small id="aviso-limpeza-fotos" role="status"></small>
+
+                </div>
+
+            </div>
+
+            <p id="mensagem-limpeza" class="limpeza-mensagem" role="status"></p>
+
+            <div class="form-acoes">
+                <button type="submit" id="btn-registrar-limpeza" class="btn-primario" disabled>
+                    Registrar limpeza concluída
+                </button>
+            </div>
+
+        </form>
+
+    </section>
+
+    <!-- HISTÓRICO DE LIMPEZA -->
+
+    <section class="card limpeza-filtros" data-tela="historico" hidden>
+
+        <select id="filtro-limpeza-pavimento" aria-label="Filtrar por pavimento">
+            <option value="">Todos os pavimentos</option>
+        </select>
+
+        <select id="filtro-limpeza-ambiente" aria-label="Filtrar por ambiente"></select>
+
+        <input type="search" id="filtro-limpeza-responsavel"
+            placeholder="Responsável..." aria-label="Pesquisar por responsável">
+
+        <input type="date" id="filtro-limpeza-data" aria-label="Filtrar por data"
+            title="Filtrar por data">
+
+        <select id="filtro-limpeza-mes" aria-label="Filtrar por mês">
+            <option value="">Todos os meses</option>
+        </select>
+
+        <select id="filtro-limpeza-ano" aria-label="Filtrar por ano">
+            <option value="">Todos os anos</option>
+        </select>
+
+        <button type="button" id="btn-limpar-filtros-limpeza" class="btn-secundario">
+            Limpar filtros
+        </button>
+
+    </section>
+
+    <section class="card" data-tela="historico" hidden>
+
+        <div class="materiais-topo">
+            <h2>Limpezas registradas</h2>
+            <span id="contador-limpezas" class="contador-historico"></span>
+        </div>
+
+        <div id="lista-limpezas">
+            <p class="historico-aviso">Carregando limpezas...</p>
+        </div>
+
+        <button type="button" id="btn-mais-limpezas" class="btn-secundario limpeza-mais" hidden>
+            Mostrar mais
+        </button>
+
+        <dialog id="visor-limpeza" class="visor-fotos" aria-label="Visualizar foto">
+
+            <div class="visor-area">
+                <img class="visor-imagem" alt="">
+            </div>
+
+            <p class="visor-legenda"></p>
+
+            <div class="visor-barra">
+                <button type="button" id="visor-limpeza-anterior" class="visor-navegar"
+                    aria-label="Foto anterior">‹</button>
+                <button type="button" id="visor-limpeza-fechar" class="visor-botao">Fechar</button>
+                <button type="button" id="visor-limpeza-proxima" class="visor-navegar"
+                    aria-label="Próxima foto">›</button>
+            </div>
+
+        </dialog>
+
+    </section>
+
+    <!-- SOLICITAR MATERIAIS -->
+
+    <section class="card" data-tela="solicitar" hidden>
+
+        <div class="materiais-topo">
+            <h2>Materiais</h2>
+            <button type="button" id="btn-zerar-materiais" class="btn-secundario" disabled>
+                Zerar quantidades
+            </button>
+        </div>
+
+        <div id="lista-solicitar-materiais" class="seletor-equipamento"></div>
+
+        <div class="campo materiais-observacoes">
+            <label for="solicitacao-observacoes">Observações</label>
+            <textarea id="solicitacao-observacoes" rows="3" maxlength="2000"
+                placeholder="Se houver"></textarea>
+        </div>
+
+        <!-- Fica visível no fim da tela enquanto a lista rola -->
+        <div class="materiais-rodape">
+
+            <strong id="contador-materiais" role="status"></strong>
+
+            <div class="materiais-rodape-acoes">
+
+                <button type="button" id="btn-previa-solicitacao" class="btn-secundario" disabled>
+                    Ver prévia
+                </button>
+
+                <button type="button" id="btn-enviar-solicitacao"
+                    class="btn-whatsapp btn-whatsapp-limpeza" disabled>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 21l1.7-5A9 9 0 1 1 8 19.4z"/>
+                        <path d="M9 8.6c0 3.4 3 6.4 6.4 6.4l.9-1.8-2-1-1 .9a5 5 0 0 1-2.3-2.3l.9-1-1-2z"/>
+                    </svg>
+                    Salvar e enviar pelo WhatsApp
+                </button>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- HISTÓRICO DE SOLICITAÇÕES -->
+
+    <section class="card limpeza-filtros" data-tela="solicitacoes" hidden>
+
+        <input type="date" id="filtro-solicitacao-data" aria-label="Filtrar por data">
+
+        <select id="filtro-solicitacao-mes" aria-label="Filtrar por mês">
+            <option value="">Todos os meses</option>
+        </select>
+
+        <select id="filtro-solicitacao-ano" aria-label="Filtrar por ano">
+            <option value="">Todos os anos</option>
+        </select>
+
+    </section>
+
+    <section class="card" data-tela="solicitacoes" hidden>
+
+        <h2>Pedidos finalizados</h2>
+
+        <div class="estado-vazio">
+            <span aria-hidden="true">📋</span>
+            <h3>Nenhum pedido registrado</h3>
+            <p>Os pedidos de materiais aparecerão aqui.</p>
+        </div>
+
+    </section>
+
+    <!-- CADASTRO DE MATERIAIS -->
+
+    <section class="card" data-tela="materiais" hidden>
+
+        <div class="materiais-topo">
+            <h2>Materiais cadastrados</h2>
+            <button type="button" id="btn-novo-material" class="btn-primario" disabled>
+                + Novo material
+            </button>
+        </div>
+
+        <div id="lista-cadastro-materiais" class="seletor-equipamento"></div>
+
+    </section>
+
+    <!-- CONTROLE DE EQUIPAMENTOS -->
+
+    <section class="card" data-tela="equipamentos" hidden>
+
+        <div class="materiais-topo">
+            <h2>Equipamentos da limpeza</h2>
+            <button type="button" id="btn-novo-equipamento-limpeza" class="btn-primario" disabled>
+                + Novo equipamento
+            </button>
+        </div>
+
+        <ul class="limpeza-legenda" aria-label="Situações possíveis">
+            <li class="bom">Bom estado</li>
+            <li class="manutencao">Necessita manutenção</li>
+            <li class="danificado">Danificado</li>
+            <li class="substituir">Necessita substituição</li>
+        </ul>
+
+        <div class="estado-vazio">
+            <span aria-hidden="true">🧰</span>
+            <h3>Nenhum equipamento cadastrado</h3>
+            <p>Os equipamentos aparecerão aqui, com condição e última verificação.</p>
+        </div>
+
+    </section>
+
+</section>
