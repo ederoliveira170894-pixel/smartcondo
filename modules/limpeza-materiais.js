@@ -1,9 +1,9 @@
 
 import { supabase } from "../services/supabase.js";
 
-import { CATEGORIAS_MATERIAIS } from "./limpeza-estrutura.js?v=20261231i";
+import { CATEGORIAS_MATERIAIS } from "./limpeza-estrutura.js?v=20261231j";
 
-import { criar } from "./limpeza-registros.js?v=20261231i";
+import { criar } from "./limpeza-registros.js?v=20261231j";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // LIMPEZA: CADASTRO DE MATERIAIS (script 16)

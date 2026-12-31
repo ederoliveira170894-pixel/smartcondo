@@ -1,22 +1,25 @@
 
 import {
     TELAS_LIMPEZA
-} from "./limpeza-estrutura.js?v=20261231i";
+} from "./limpeza-estrutura.js?v=20261231j";
 
 import {
     criar,
-    preencherPeriodo,
     montarRegistro,
     montarHistorico
-} from "./limpeza-registros.js?v=20261231i";
+} from "./limpeza-registros.js?v=20261231j";
 
 import {
     montarMateriais
-} from "./limpeza-materiais.js?v=20261231i";
+} from "./limpeza-materiais.js?v=20261231j";
 
 import {
     montarSolicitacao
-} from "./limpeza-solicitacoes.js?v=20261231i";
+} from "./limpeza-solicitacoes.js?v=20261231j";
+
+import {
+    montarSolicitacoes
+} from "./limpeza-pedidos.js?v=20261231j";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // MÓDULO DE LIMPEZA
@@ -24,7 +27,8 @@ import {
 // Registro e histórico de limpeza: limpeza-registros.js.
 // Cadastro de materiais: limpeza-materiais.js.
 // Solicitação de materiais: limpeza-solicitacoes.js.
-// Histórico de solicitações e equipamentos: por enquanto só a estrutura visual
+// Histórico de solicitações: limpeza-pedidos.js.
+// Equipamentos: por enquanto só a estrutura visual
 // (nada é gravado nessas telas).
 
 export async function iniciarLimpeza(vinculo, tela) {
@@ -98,21 +102,11 @@ export async function iniciarLimpeza(vinculo, tela) {
         return { secao, contagem };
     }
 
-    // HISTÓRICO DE SOLICITAÇÕES
-
-    function montarSolicitacoes() {
-
-        preencherPeriodo(
-            elemento("filtro-solicitacao-mes"),
-            elemento("filtro-solicitacao-ano")
-        );
-    }
-
     const montar = {
         "registrar": () => montarRegistro(modulo, vinculo),
         "historico": () => montarHistorico(modulo, vinculo),
         "solicitar": () => montarSolicitacao(modulo, vinculo, criarCategoria),
-        "solicitacoes": montarSolicitacoes,
+        "solicitacoes": () => montarSolicitacoes(modulo, vinculo),
         "materiais": () => montarMateriais(modulo, vinculo, criarCategoria)
     };
 

@@ -15,7 +15,7 @@
 
     <!-- Telas que ainda não gravam no Supabase -->
     <p class="limpeza-aviso" role="note"
-        data-tela="solicitacoes equipamentos" hidden>
+        data-tela="equipamentos" hidden>
         Módulo em implantação: por enquanto nada é salvo nesta tela.
     </p>
 
@@ -329,7 +329,8 @@
 
     <section class="card limpeza-filtros" data-tela="solicitacoes" hidden>
 
-        <input type="date" id="filtro-solicitacao-data" aria-label="Filtrar por data">
+        <input type="date" id="filtro-solicitacao-data" aria-label="Filtrar por data"
+            title="Filtrar por data">
 
         <select id="filtro-solicitacao-mes" aria-label="Filtrar por mês">
             <option value="">Todos os meses</option>
@@ -339,17 +340,26 @@
             <option value="">Todos os anos</option>
         </select>
 
+        <button type="button" id="btn-limpar-filtros-solicitacao" class="btn-secundario">
+            Limpar filtros
+        </button>
+
     </section>
 
     <section class="card" data-tela="solicitacoes" hidden>
 
-        <h2>Pedidos finalizados</h2>
-
-        <div class="estado-vazio">
-            <span aria-hidden="true">📋</span>
-            <h3>Nenhum pedido registrado</h3>
-            <p>Os pedidos de materiais aparecerão aqui.</p>
+        <div class="materiais-topo">
+            <h2>Pedidos finalizados</h2>
+            <span id="contador-solicitacoes" class="contador-historico"></span>
         </div>
+
+        <div id="lista-solicitacoes">
+            <p class="historico-aviso">Carregando pedidos...</p>
+        </div>
+
+        <button type="button" id="btn-mais-solicitacoes" class="btn-secundario limpeza-mais" hidden>
+            Mostrar mais
+        </button>
 
     </section>
 

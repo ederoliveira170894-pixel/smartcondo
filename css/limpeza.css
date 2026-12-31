@@ -252,11 +252,13 @@
     font-weight: 700;
 }
 
-#lista-limpezas .acordeao-cabecalho {
+#lista-limpezas .acordeao-cabecalho,
+#lista-solicitacoes .acordeao-cabecalho {
     min-height: 60px;
 }
 
-#lista-limpezas .acordeao-titulo small {
+#lista-limpezas .acordeao-titulo small,
+#lista-solicitacoes .acordeao-titulo small {
     display: block;
     margin-top: 2px;
     color: var(--cinza);
@@ -549,6 +551,55 @@
 
 .previa-solicitacao .btn-primario {
     width: 100%;
+}
+
+/* HISTÓRICO DE SOLICITAÇÕES */
+
+.solicitacao-situacao {
+    flex-shrink: 0;
+    max-width: 110px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.solicitacao-situacao.recebido { background: #d1fae5; color: #065f46; }
+.solicitacao-situacao.enviado { background: #dbeafe; color: #1e40af; }
+.solicitacao-situacao.pendente { background: #fef3c7; color: #92400e; }
+
+.solicitacao-itens {
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    list-style: none;
+}
+
+.solicitacao-itens li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+}
+
+.solicitacao-itens li + li {
+    border-top: 1px solid var(--borda);
+}
+
+.solicitacao-itens span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.solicitacao-itens small {
+    display: block;
+    color: var(--cinza);
+    font-size: 12px;
+}
+
+.solicitacao-acoes {
+    margin-top: 16px;
 }
 
 /* SITUAÇÃO DOS EQUIPAMENTOS */

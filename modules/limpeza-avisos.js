@@ -1,7 +1,7 @@
 
 import { supabase } from "../services/supabase.js";
 
-import { EVENTO_FILA } from "./limpeza-fila.js?v=20261231i";
+import { EVENTO_FILA } from "./limpeza-fila.js?v=20261231j";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // LIMPEZA: AVISOS PARA A ADMINISTRAÇÃO
