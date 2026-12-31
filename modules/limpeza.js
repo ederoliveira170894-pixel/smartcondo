@@ -2,14 +2,14 @@
 import {
     TELAS_LIMPEZA,
     CATEGORIAS_MATERIAIS
-} from "./limpeza-estrutura.js?v=20261231f";
+} from "./limpeza-estrutura.js?v=20261231g";
 
 import {
     criar,
     preencherPeriodo,
     montarRegistro,
     montarHistorico
-} from "./limpeza-registros.js?v=20261231f";
+} from "./limpeza-registros.js?v=20261231g";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // MÓDULO DE LIMPEZA

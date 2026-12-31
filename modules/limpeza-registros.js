@@ -3,7 +3,7 @@ import { supabase } from "../services/supabase.js";
 
 import { comprimirFoto } from "./fotos-vistorias.js";
 
-import { PAVIMENTOS_LIMPEZA } from "./limpeza-estrutura.js?v=20261231f";
+import { PAVIMENTOS_LIMPEZA } from "./limpeza-estrutura.js?v=20261231g";
 
 import {
     PASTA_FOTOS_LIMPEZA,
@@ -12,7 +12,14 @@ import {
     guardarLimpeza,
     descartarLimpeza,
     sincronizarLimpezas
-} from "./limpeza-fila.js?v=20261231f";
+} from "./limpeza-fila.js?v=20261231g";
+
+import {
+    EVENTO_AVISOS,
+    lerAvisos,
+    marcarVistas,
+    textoAviso
+} from "./limpeza-avisos.js?v=20261231g";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // LIMPEZA: REGISTRO E HISTÓRICO
@@ -497,6 +504,7 @@ export async function montarHistorico(modulo, vinculo) {
     let ambientes = [];
     let limite = POR_PAGINA;
     let aberta = null;
+    let carregada = false;
 
     preencherPeriodo(filtros.mes, filtros.ano);
 
@@ -598,6 +606,109 @@ export async function montarHistorico(modulo, vinculo) {
         }));
     }
 
+    // LIMPEZAS NOVAS (só a administração recebe avisos)
+
+    const secaoNovas = elemento("limpezas-novas");
+    const mensagemNovas = elemento("aviso-limpezas-novas");
+    const marcarTodas = elemento("btn-marcar-vistas");
+
+    const ehNova = id => lerAvisos().some(l => l.id === id);
+
+    const avisosProcurados = new Set();
+
+    function mostrarNovas() {
+
+        const novas = lerAvisos();
+
+        secaoNovas.hidden = novas.length === 0;
+        mensagemNovas.textContent = "";
+
+        elemento("lista-limpezas-novas").replaceChildren(...novas.map(l => {
+
+            const abrir = criar("button");
+            abrir.type = "button";
+
+            abrir.append(
+                criar("strong", textoAviso(l.ambiente_nome)),
+                criar("small", `${formatarData(l.realizado_em)} às ` +
+                    `${formatarHora(l.realizado_em)} · ${l.realizado_por_nome}`)
+            );
+
+            abrir.addEventListener("click", () => abrirRegistro(l.id));
+
+            const linha = criar("li");
+            linha.append(abrir);
+
+            return linha;
+        }));
+
+        lista.querySelectorAll("[data-limpeza]").forEach(registro => {
+            registro.querySelector(".limpeza-nova").hidden =
+                !ehNova(registro.dataset.limpeza);
+        });
+    }
+
+    // Mostra os detalhes do aviso, mesmo com filtros ou lista longa
+    function abrirRegistro(id) {
+
+        const posicao = limpezas.findIndex(l => l.id === id);
+
+        if (posicao < 0) {
+            mensagemNovas.textContent = "Carregando a limpeza. Tente de novo em instantes.";
+            carregar();
+            return;
+        }
+
+        limparFiltros();
+
+        limite = Math.max(POR_PAGINA, posicao + 1);
+
+        renderizar();
+
+        const registro = lista.querySelector(`[data-limpeza="${id}"]`);
+
+        const cabecalho = registro.querySelector(".acordeao-cabecalho");
+
+        if (cabecalho.getAttribute("aria-expanded") === "false") cabecalho.click();
+
+        cabecalho.focus({ preventScroll: true });
+        registro.scrollIntoView({ block: "start" });
+    }
+
+    marcarTodas.addEventListener("click", async () => {
+
+        marcarTodas.disabled = true;
+
+        const gravou = await marcarVistas(lerAvisos().map(l => l.id));
+
+        marcarTodas.disabled = false;
+
+        if (!gravou) {
+            mensagemNovas.textContent = "Não foi possível marcar. Verifique a internet.";
+        }
+    });
+
+    const aoChegarAviso = () => {
+
+        if (!modulo.isConnected) {
+            window.removeEventListener(EVENTO_AVISOS, aoChegarAviso);
+            return;
+        }
+
+        mostrarNovas();
+
+        // Chegou limpeza que ainda não está na lista: atualiza uma vez
+        const faltam = lerAvisos().filter(l => !avisosProcurados.has(l.id) &&
+            !limpezas.some(r => r.id === l.id));
+
+        if (carregada && faltam.length) {
+            faltam.forEach(l => avisosProcurados.add(l.id));
+            carregar();
+        }
+    };
+
+    window.addEventListener(EVENTO_AVISOS, aoChegarAviso);
+
     // LISTA
 
     function criarRegistro(limpeza) {
@@ -627,7 +738,10 @@ export async function montarHistorico(modulo, vinculo) {
         const seta = criar("span", "", "acordeao-seta");
         seta.setAttribute("aria-hidden", "true");
 
-        cabecalho.append(icone, titulo, seta);
+        const nova = criar("span", "Nova", "limpeza-nova");
+        nova.hidden = !ehNova(limpeza.id);
+
+        cabecalho.append(icone, titulo, nova, seta);
 
         const dados = criar("dl", "", "limpeza-dados");
 
@@ -654,7 +768,10 @@ export async function montarHistorico(modulo, vinculo) {
             secao.classList.toggle("aberto", mostrar);
             cabecalho.setAttribute("aria-expanded", String(mostrar));
 
-            if (mostrar) mostrarFotos(limpeza, grade);
+            if (mostrar) {
+                mostrarFotos(limpeza, grade);
+                marcarVistas([limpeza.id]);
+            }
         }
 
         cabecalho.addEventListener("click", () => {
@@ -741,11 +858,16 @@ export async function montarHistorico(modulo, vinculo) {
         });
     });
 
-    elemento("btn-limpar-filtros-limpeza").addEventListener("click", () => {
+    function limparFiltros() {
 
         Object.values(filtros).forEach(campo => { campo.value = ""; });
 
         preencherAmbientes(filtros.ambiente, ambientes, "", "Todos os ambientes");
+    }
+
+    elemento("btn-limpar-filtros-limpeza").addEventListener("click", () => {
+
+        limparFiltros();
 
         limite = POR_PAGINA;
 
@@ -797,6 +919,7 @@ export async function montarHistorico(modulo, vinculo) {
         }
 
         limpezas = registros;
+        carregada = true;
 
         // Anos que têm registros
         const anos = new Set([
@@ -817,6 +940,8 @@ export async function montarHistorico(modulo, vinculo) {
     }
 
     montarPendentes(modulo, carregar);
+
+    mostrarNovas();
 
     // Todos os ambientes, inclusive desativados (registros antigos)
     ({ ambientes } = await carregarAmbientes(vinculo.condominio_id));

@@ -20,10 +20,10 @@
 
     <!-- ?v= : mudar a cada publicação (também em js/painel.js), para o
          navegador não misturar arquivos novos com antigos -->
-    <link rel="stylesheet" href="../css/painel.css?v=20261231f">
+    <link rel="stylesheet" href="../css/painel.css?v=20261231g">
     <link rel="stylesheet" href="../css/vistorias.css">
     <link rel="stylesheet" href="../css/locacoes.css">
-    <link rel="stylesheet" href="../css/limpeza.css?v=20261231f">
+    <link rel="stylesheet" href="../css/limpeza.css?v=20261231g">
 </head>
 
 <body>
@@ -92,6 +92,7 @@
                         <button class="menu-item menu-expansivo" id="menu-limpeza"
                             aria-expanded="false" aria-controls="submenu-limpeza" disabled>
                             <span class="menu-expansivo-nome">Limpeza</span>
+                            <span class="menu-aviso" role="img" hidden></span>
                             <span class="menu-seta" aria-hidden="true"></span>
                         </button>
 
@@ -109,6 +110,7 @@
                                     stroke="currentColor" stroke-width="2" stroke-linecap="round"
                                     stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
                                 Histórico de limpeza
+                                <span class="menu-aviso" role="img" hidden></span>
                             </button>
 
                             <button class="menu-item menu-item-icone" data-limpeza="solicitar" hidden>
@@ -156,6 +158,12 @@
                     </button>
 
                 </nav>
+
+                <!-- Só no celular, onde o menu Limpeza pode estar fora da tela -->
+                <button type="button" id="faixa-limpezas-novas" class="faixa-limpezas" hidden>
+                    <span></span>
+                    <strong>Ver</strong>
+                </button>
 
                 <div class="sidebar-footer">
 
@@ -315,7 +323,7 @@
 
     </main>
 
-    <script type="module" src="../js/painel.js?v=20261231f"></script>
+    <script type="module" src="../js/painel.js?v=20261231g"></script>
 
 </body>
 </html>

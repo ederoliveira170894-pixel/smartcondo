@@ -8,7 +8,7 @@ import {
 
 import {
     iniciarManutencoes
-} from "../modules/manutencoes.js?v=20261231f";
+} from "../modules/manutencoes.js?v=20261231g";
 
 import {
     iniciarVistorias
@@ -20,15 +20,22 @@ import {
 
 import {
     iniciarLimpeza
-} from "../modules/limpeza.js?v=20261231f";
+} from "../modules/limpeza.js?v=20261231g";
 
 import {
     TELAS_LIMPEZA
-} from "../modules/limpeza-estrutura.js?v=20261231f";
+} from "../modules/limpeza-estrutura.js?v=20261231g";
 
 import {
     iniciarFilaLimpeza
-} from "../modules/limpeza-fila.js?v=20261231f";
+} from "../modules/limpeza-fila.js?v=20261231g";
+
+import {
+    PERFIS_AVISOS,
+    EVENTO_AVISOS,
+    lerAvisos,
+    iniciarAvisosLimpeza
+} from "../modules/limpeza-avisos.js?v=20261231g";
 
 // Locações: dados pessoais do morador (a limpeza não acessa;
 // a mesma regra é aplicada no banco, script 09)
@@ -121,6 +128,13 @@ async function iniciarPainel() {
 
     if (TELAS_LIMPEZA.registrar.perfis.includes(vinculoAtual.perfil)) {
         iniciarFilaLimpeza(vinculoAtual.condominio_id, usuario.id);
+    }
+
+    // Avisos de limpezas novas
+
+    if (PERFIS_AVISOS.includes(vinculoAtual.perfil)) {
+        window.addEventListener(EVENTO_AVISOS, mostrarAvisosLimpeza);
+        iniciarAvisosLimpeza(vinculoAtual.condominio_id);
     }
 }
 
@@ -247,6 +261,32 @@ function configurarMenuLimpeza() {
     celular.addEventListener("change", posicionar);
 
     posicionar();
+
+    // Faixa de avisos do celular: abre o histórico
+    document.getElementById("faixa-limpezas-novas")
+        .addEventListener("click", () =>
+            abrirLimpeza(submenu.querySelector('[data-limpeza="historico"]')));
+}
+
+// INDICADOR VERMELHO: limpezas que a pessoa ainda não abriu
+
+function mostrarAvisosLimpeza() {
+
+    const total = lerAvisos().length;
+
+    const texto = total === 1 ? "1 limpeza nova" : `${total} limpezas novas`;
+
+    document.querySelectorAll(".menu-aviso").forEach(aviso => {
+
+        aviso.hidden = total === 0;
+        aviso.textContent = total > 99 ? "99+" : total;
+        aviso.setAttribute("aria-label", texto);
+    });
+
+    const faixa = document.getElementById("faixa-limpezas-novas");
+
+    faixa.hidden = total === 0;
+    faixa.querySelector("span").textContent = texto;
 }
 
 // DESTACAR MENU SELECIONADO
@@ -312,7 +352,7 @@ async function abrirManutencoes(tela) {
     try {
 
         const resposta = await fetch(
-            "./manutencoes.html?v=20261231f"
+            "./manutencoes.html?v=20261231g"
         );
 
         if (!resposta.ok) {
@@ -498,7 +538,7 @@ async function abrirLimpeza(botao) {
 
     try {
 
-        const resposta = await fetch("./limpeza.html?v=20261231f");
+        const resposta = await fetch("./limpeza.html?v=20261231g");
 
         if (!resposta.ok) {
             throw new Error(`Erro HTTP: ${resposta.status}`);
