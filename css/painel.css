@@ -761,23 +761,7 @@ button:focus-visible {
     font-size: 13px;
 }
 
-/* HISTÓRICO DE MANUTENÇÕES (aba própria, sempre aberto) */
-
-.historico-topo {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-bottom: 18px;
-    border-bottom: 1px solid var(--borda);
-}
-
-.historico-topo h2 {
-    flex: 1;
-    padding-bottom: 0;
-    border-bottom: none;
-}
-
-/* Histórico recolhível pela seta (Locações) */
+/* HISTÓRICO RECOLHÍVEL PELA SETA (Manutenções e Locações) */
 
 .painel-historico-manutencoes summary {
     display: flex;

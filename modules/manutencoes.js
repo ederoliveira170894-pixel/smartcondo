@@ -2717,17 +2717,38 @@ export async function iniciarManutencoes(vinculo, tela = "registro") {
 
     // EVENTOS DOS FILTROS
 
+    // Ao pesquisar ou filtrar, "Manutenções registradas" abre sozinho
+    // para mostrar o resultado
+    const painelHistorico = elemento("painel-historico-manutencoes");
+
+    function filtrar() {
+
+        painelHistorico.open = true;
+
+        renderizarManutencoes();
+    }
+
+    // Recolheu o painel: ao reabrir, todas as manutenções voltam recolhidas
+    painelHistorico.addEventListener("toggle", () => {
+
+        if (painelHistorico.open) return;
+
+        manutencaoAberta = null;
+
+        recolherCartoes();
+    });
+
     elemento("pesquisa-manutencao")
-        .addEventListener("input", renderizarManutencoes);
+        .addEventListener("input", filtrar);
 
     elemento("filtro-status")
-        .addEventListener("change", renderizarManutencoes);
+        .addEventListener("change", filtrar);
 
     elemento("filtro-prioridade")
-        .addEventListener("change", renderizarManutencoes);
+        .addEventListener("change", filtrar);
 
     filtroEquipamento
-        .addEventListener("change", renderizarManutencoes);
+        .addEventListener("change", filtrar);
 
     // CARREGAMENTO INICIAL
     // Equipamentos primeiro: a lista mostra o nome de cada um
