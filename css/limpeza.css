@@ -367,6 +367,7 @@
 }
 
 #mensagem-material,
+#mensagem-ambiente,
 #mensagem-equipamento {
     margin: 0 0 16px;
 }
@@ -699,12 +700,14 @@
         white-space: normal;
     }
 
-    #lista-cadastro-materiais .material-linha {
+    #lista-cadastro-materiais .material-linha,
+    #lista-cadastro-ambientes .material-linha {
         flex-wrap: wrap;
         padding: 10px 12px;
     }
 
-    #lista-cadastro-materiais .material-nome {
+    #lista-cadastro-materiais .material-nome,
+    #lista-cadastro-ambientes .material-nome {
         flex-basis: 100%;
     }
 

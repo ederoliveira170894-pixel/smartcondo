@@ -1,29 +1,33 @@
 
 import {
     TELAS_LIMPEZA
-} from "./limpeza-estrutura.js?v=20261231k";
+} from "./limpeza-estrutura.js?v=20261231l";
 
 import {
     criar,
     montarRegistro,
     montarHistorico
-} from "./limpeza-registros.js?v=20261231k";
+} from "./limpeza-registros.js?v=20261231l";
 
 import {
     montarMateriais
-} from "./limpeza-materiais.js?v=20261231k";
+} from "./limpeza-materiais.js?v=20261231l";
 
 import {
     montarSolicitacao
-} from "./limpeza-solicitacoes.js?v=20261231k";
+} from "./limpeza-solicitacoes.js?v=20261231l";
 
 import {
     montarSolicitacoes
-} from "./limpeza-pedidos.js?v=20261231k";
+} from "./limpeza-pedidos.js?v=20261231l";
 
 import {
     montarEquipamentos
-} from "./limpeza-equipamentos.js?v=20261231k";
+} from "./limpeza-equipamentos.js?v=20261231l";
+
+import {
+    montarAmbientes
+} from "./limpeza-ambientes.js?v=20261231l";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // MÓDULO DE LIMPEZA
@@ -33,6 +37,7 @@ import {
 // Solicitação de materiais: limpeza-solicitacoes.js.
 // Histórico de solicitações: limpeza-pedidos.js.
 // Equipamentos: limpeza-equipamentos.js.
+// Cadastro de ambientes: limpeza-ambientes.js.
 
 export async function iniciarLimpeza(vinculo, tela) {
 
@@ -111,6 +116,7 @@ export async function iniciarLimpeza(vinculo, tela) {
         "solicitar": () => montarSolicitacao(modulo, vinculo, criarCategoria),
         "solicitacoes": () => montarSolicitacoes(modulo, vinculo),
         "equipamentos": () => montarEquipamentos(modulo, vinculo),
+        "ambientes": () => montarAmbientes(modulo, vinculo, criarCategoria),
         "materiais": () => montarMateriais(modulo, vinculo, criarCategoria)
     };
 

@@ -4,11 +4,11 @@
 //
 // Os ids dos ambientes são os mesmos das Vistorias
 // (vistorias-estrutura.js) e não devem mudar.
-// Ambientes e materiais passarão a vir do Supabase; estas listas
-// são o cadastro inicial.
+// Ambientes e materiais vêm do Supabase; estas listas são o cadastro
+// inicial, usado só quando ainda não há cópia no aparelho.
 
-// Quem abre cada tela (a mesma regra será aplicada no banco):
-//   limpeza (encarregada) → todas as telas do módulo
+// Quem abre cada tela (o banco aplica as mesmas permissões):
+//   limpeza (encarregada) → todas, menos o cadastro de ambientes
 //   zelador               → somente consulta
 const CONSULTA = ["administrador", "administracao", "limpeza", "zelador"];
 
@@ -48,6 +48,12 @@ export const TELAS_LIMPEZA = {
         titulo: "Controle de equipamentos",
         subtitulo: "Equipamentos reutilizáveis da limpeza",
         perfis: CONSULTA
+    },
+
+    "ambientes": {
+        titulo: "Cadastro de ambientes",
+        subtitulo: "Pavimentos e ambientes do registro de limpeza",
+        perfis: ["administrador"]
     }
 };
 

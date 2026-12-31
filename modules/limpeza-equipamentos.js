@@ -3,11 +3,11 @@ import { supabase } from "../services/supabase.js";
 
 import { comprimirFoto } from "./fotos-vistorias.js";
 
-import { criar } from "./limpeza-registros.js?v=20261231k";
+import { criar } from "./limpeza-registros.js?v=20261231l";
 
-import { PASTA_FOTOS_LIMPEZA } from "./limpeza-fila.js?v=20261231k";
+import { PASTA_FOTOS_LIMPEZA } from "./limpeza-fila.js?v=20261231l";
 
-import { criarGaleria } from "./limpeza-fotos.js?v=20261231k";
+import { criarGaleria } from "./limpeza-fotos.js?v=20261231l";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // LIMPEZA: CONTROLE DE EQUIPAMENTOS (script 18)

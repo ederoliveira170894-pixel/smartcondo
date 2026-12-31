@@ -422,6 +422,74 @@
 
     </section>
 
+    <!-- CADASTRO DE AMBIENTES -->
+
+    <div class="limpeza-grupo" data-tela="ambientes" hidden>
+
+        <section id="cadastro-ambiente" class="card" hidden>
+
+            <h2 id="titulo-cadastro-ambiente">Novo ambiente</h2>
+
+            <form id="form-ambiente" novalidate>
+
+                <div class="form-grid">
+
+                    <div class="campo" id="campo-pavimento">
+                        <label for="ambiente-pavimento">Pavimento</label>
+                        <select id="ambiente-pavimento"></select>
+                    </div>
+
+                    <div class="campo" id="campo-pavimento-nome">
+                        <label for="ambiente-pavimento-nome">Nome do pavimento</label>
+                        <input type="text" id="ambiente-pavimento-nome" maxlength="100"
+                            autocomplete="off" placeholder="Ex.: Térreo">
+                        <small id="ajuda-pavimento-nome">
+                            Mudar aqui vale para todos os ambientes deste pavimento.
+                        </small>
+                    </div>
+
+                    <div class="campo">
+                        <label for="ambiente-nome">Nome do ambiente</label>
+                        <input type="text" id="ambiente-nome" maxlength="100"
+                            autocomplete="off" placeholder="Ex.: Salão de festas">
+                    </div>
+
+                </div>
+
+                <p id="erro-ambiente" class="limpeza-mensagem" role="alert"></p>
+
+                <div class="form-acoes">
+                    <button type="button" id="btn-cancelar-ambiente" class="btn-secundario">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-salvar-ambiente" class="btn-primario">
+                        Salvar ambiente
+                    </button>
+                </div>
+
+            </form>
+
+        </section>
+
+    </div>
+
+    <section class="card" data-tela="ambientes" hidden>
+
+        <div class="materiais-topo">
+            <h2>Ambientes cadastrados</h2>
+            <button type="button" id="btn-novo-ambiente" class="btn-primario" hidden>
+                + Novo ambiente
+            </button>
+        </div>
+
+        <p id="mensagem-ambiente" class="limpeza-mensagem" role="status"></p>
+
+        <div id="lista-cadastro-ambientes">
+            <p class="historico-aviso">Carregando ambientes...</p>
+        </div>
+
+    </section>
+
     <!-- CONTROLE DE EQUIPAMENTOS -->
 
     <div class="limpeza-grupo" data-tela="equipamentos" hidden>

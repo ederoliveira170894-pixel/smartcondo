@@ -8,7 +8,7 @@ import {
 
 import {
     iniciarManutencoes
-} from "../modules/manutencoes.js?v=20261231k";
+} from "../modules/manutencoes.js?v=20261231l";
 
 import {
     iniciarVistorias
@@ -20,22 +20,22 @@ import {
 
 import {
     iniciarLimpeza
-} from "../modules/limpeza.js?v=20261231k";
+} from "../modules/limpeza.js?v=20261231l";
 
 import {
     TELAS_LIMPEZA
-} from "../modules/limpeza-estrutura.js?v=20261231k";
+} from "../modules/limpeza-estrutura.js?v=20261231l";
 
 import {
     iniciarFilaLimpeza
-} from "../modules/limpeza-fila.js?v=20261231k";
+} from "../modules/limpeza-fila.js?v=20261231l";
 
 import {
     PERFIS_AVISOS,
     EVENTO_AVISOS,
     lerAvisos,
     iniciarAvisosLimpeza
-} from "../modules/limpeza-avisos.js?v=20261231k";
+} from "../modules/limpeza-avisos.js?v=20261231l";
 
 // Locações: dados pessoais do morador (a limpeza não acessa;
 // a mesma regra é aplicada no banco, script 09)
@@ -352,7 +352,7 @@ async function abrirManutencoes(tela) {
     try {
 
         const resposta = await fetch(
-            "./manutencoes.html?v=20261231k"
+            "./manutencoes.html?v=20261231l"
         );
 
         if (!resposta.ok) {
@@ -538,7 +538,7 @@ async function abrirLimpeza(botao) {
 
     try {
 
-        const resposta = await fetch("./limpeza.html?v=20261231k");
+        const resposta = await fetch("./limpeza.html?v=20261231l");
 
         if (!resposta.ok) {
             throw new Error(`Erro HTTP: ${resposta.status}`);

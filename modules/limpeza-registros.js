@@ -3,7 +3,7 @@ import { supabase } from "../services/supabase.js";
 
 import { comprimirFoto } from "./fotos-vistorias.js";
 
-import { PAVIMENTOS_LIMPEZA } from "./limpeza-estrutura.js?v=20261231k";
+import { PAVIMENTOS_LIMPEZA } from "./limpeza-estrutura.js?v=20261231l";
 
 import {
     EVENTO_FILA,
@@ -11,16 +11,16 @@ import {
     guardarLimpeza,
     descartarLimpeza,
     sincronizarLimpezas
-} from "./limpeza-fila.js?v=20261231k";
+} from "./limpeza-fila.js?v=20261231l";
 
 import {
     EVENTO_AVISOS,
     lerAvisos,
     marcarVistas,
     textoAviso
-} from "./limpeza-avisos.js?v=20261231k";
+} from "./limpeza-avisos.js?v=20261231l";
 
-import { criarGaleria } from "./limpeza-fotos.js?v=20261231k";
+import { criarGaleria } from "./limpeza-fotos.js?v=20261231l";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // LIMPEZA: REGISTRO E HISTÓRICO

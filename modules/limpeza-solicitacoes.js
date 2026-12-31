@@ -1,12 +1,12 @@
 
 import { supabase } from "../services/supabase.js";
 
-import { criar } from "./limpeza-registros.js?v=20261231k";
+import { criar } from "./limpeza-registros.js?v=20261231l";
 
 import {
     carregarMateriais,
     agruparMateriais
-} from "./limpeza-materiais.js?v=20261231k";
+} from "./limpeza-materiais.js?v=20261231l";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // LIMPEZA: SOLICITAÇÃO DE MATERIAIS (script 17)

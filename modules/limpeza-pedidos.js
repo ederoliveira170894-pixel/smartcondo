@@ -1,13 +1,13 @@
 
 import { supabase } from "../services/supabase.js";
 
-import { criar, preencherPeriodo } from "./limpeza-registros.js?v=20261231k";
+import { criar, preencherPeriodo } from "./limpeza-registros.js?v=20261231l";
 
 import {
     montarMensagem,
     linkWhatsapp,
     carregarSupervisora
-} from "./limpeza-solicitacoes.js?v=20261231k";
+} from "./limpeza-solicitacoes.js?v=20261231l";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // LIMPEZA: HISTÓRICO DE SOLICITAÇÕES

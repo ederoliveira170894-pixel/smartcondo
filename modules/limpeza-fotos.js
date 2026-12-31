@@ -1,9 +1,9 @@
 
 import { supabase } from "../services/supabase.js";
 
-import { PASTA_FOTOS_LIMPEZA } from "./limpeza-fila.js?v=20261231k";
+import { PASTA_FOTOS_LIMPEZA } from "./limpeza-fila.js?v=20261231l";
 
-import { criar } from "./limpeza-registros.js?v=20261231k";
+import { criar } from "./limpeza-registros.js?v=20261231l";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // LIMPEZA: MINIATURAS E VISUALIZADOR DE FOTOS
