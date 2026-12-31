@@ -1,6 +1,10 @@
 
 import { supabase } from "../services/supabase.js";
-import { comprimirFoto } from "./fotos-vistorias.js";
+import {
+    dataDaCaptura,
+    prepararOriginal,
+    criarIdentificada
+} from "./fotos-identificacao.js";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // MÓDULO DE MANUTENÇÕES
@@ -89,7 +93,7 @@ export async function iniciarManutencoes(vinculo) {
     const campoLocal = elemento("local-manutencao");
     const campoLocalOutro = elemento("local-outro-manutencao");
     const campoColaborador = elemento("colaborador-manutencao");
-    const campoColaboradorOutro = elemento("colaborador-outro-manutencao");
+    const listaColaboradores = elemento("colaboradores-anteriores");
     const entradaCamera = elemento("camera-manutencao");
     const entradaGaleria = elemento("fotos-manutencao");
     const previaFotos = elemento("previa-fotos-manutencao");
@@ -98,9 +102,17 @@ export async function iniciarManutencoes(vinculo) {
     // Script 12 (fotos e colaborador) disponível no banco
     let temRecursos12 = true;
 
+    // Script 13 (dados de cada foto + versão original)
+    let temRecursos13 = true;
+
+    // Identificação gravada nas fotos
+    const nomeCondominio = vinculo.condominios?.nome || "";
+    let nomeUsuario = vinculo.nome || "";
+
     // Fotos do formulário: já salvas (caminhos) e novas (ainda no celular)
     let fotosSalvas = [];
     let fotosNovas = [];
+    let fotosInfoSalvas = [];
     let preparandoFotos = false;
 
     // Vídeo do formulário: já salvo (caminho) ou novo (ainda no celular)
@@ -168,88 +180,56 @@ export async function iniciarManutencoes(vinculo) {
     }
 
     // COLABORADOR RESPONSÁVEL
-    // Nomes da equipe (função listar_equipe do script 12) +
-    // "Outro" para digitar (ex.: técnico da empresa)
-
-    const COLABORADOR_OUTRO = "__outro";
-
-    function mostrarColaboradorOutro(mostrar) {
-
-        campoColaboradorOutro.hidden = !mostrar;
-        campoColaboradorOutro.required = mostrar;
-
-        if (!mostrar) campoColaboradorOutro.value = "";
-    }
-
-    campoColaborador.addEventListener("change", () => {
-
-        const outro = campoColaborador.value === COLABORADOR_OUTRO;
-
-        mostrarColaboradorOutro(outro);
-
-        if (outro) campoColaboradorOutro.focus();
-    });
+    // Funcionário da EMPRESA que executou o serviço (texto livre).
+    // Não confundir com quem registrou a manutenção ("Registrado por").
+    // Sugestões: nomes já usados em outras manutenções.
 
     function lerColaborador() {
 
-        const valor = campoColaborador.value === COLABORADOR_OUTRO
-            ? campoColaboradorOutro.value.trim()
-            : campoColaborador.value;
-
-        return valor || null;
+        return campoColaborador.value.trim().replace(/\s+/g, " ") || null;
     }
 
     function preencherColaborador(nome) {
 
-        if (!nome) {
-
-            campoColaborador.value = "";
-            mostrarColaboradorOutro(false);
-
-            return;
-        }
-
-        const naLista = [...campoColaborador.options].some(
-            o => o.value === nome && o.value !== COLABORADOR_OUTRO
-        );
-
-        if (naLista) {
-
-            campoColaborador.value = nome;
-            mostrarColaboradorOutro(false);
-
-        } else {
-
-            // Quem saiu da equipe ou foi digitado
-            campoColaborador.value = COLABORADOR_OUTRO;
-            mostrarColaboradorOutro(true);
-            campoColaboradorOutro.value = nome;
-        }
+        campoColaborador.value = nome || "";
     }
 
-    async function carregarEquipe() {
+    function atualizarSugestoesColaborador() {
+
+        const nomes = [...new Set(
+            manutencoes.map(m => m.colaborador).filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+        listaColaboradores.replaceChildren(...nomes.map(n => new Option(n)));
+    }
+
+    // Nome de quem está usando o sistema (vai na identificação da foto).
+    // A regra do banco só deixa cada pessoa ver o próprio cadastro.
+    async function carregarMeuNome() {
+
+        if (nomeUsuario) return;
 
         const { data, error } = await supabase
-            .rpc("listar_equipe", { p_condominio: condominioId });
+            .from("membros")
+            .select("nome")
+            .eq("condominio_id", condominioId)
+            .limit(1);
 
-        // Sem o script 12: fica só o "Outro (digitar)"
         if (error) {
-            console.warn("Lista da equipe indisponível:", error.message);
+            console.warn("Nome do usuário indisponível:", error.message);
             return;
         }
 
-        const nomes = [...new Set((data || []).map(p => p.nome).filter(Boolean))];
-
-        const outro = campoColaborador.querySelector(`option[value="${COLABORADOR_OUTRO}"]`);
-
-        nomes.forEach(nome => campoColaborador.insertBefore(new Option(nome, nome), outro));
+        nomeUsuario = data?.[0]?.nome || "";
     }
 
     // FOTOS DA MANUTENÇÃO
     // "Tirar foto" abre direto a câmera; "Galeria" escolhe fotos já
-    // tiradas. A foto é reduzida no celular (sem a localização GPS)
-    // e enviada para a pasta privada ao salvar. Fotos salvas não são
-    // apagadas pelo aplicativo (evidência).
+    // tiradas. Ao salvar, cada foto vai em duas versões para a pasta
+    // privada: a IDENTIFICADA (marca com condomínio, data e hora da
+    // captura, local e quem registrou) e a ORIGINAL (sem marca).
+    // A data original vem da própria foto (fotos-identificacao.js).
+    // Sem GPS. Fotos salvas não são apagadas pelo aplicativo (evidência).
 
     const totalFotos = () => fotosSalvas.length + fotosNovas.length;
 
@@ -309,6 +289,30 @@ export async function iniciarManutencoes(vinculo) {
         return imagem;
     }
 
+    // Texto da data de uma foto (nunca usa a data em que foi anexada
+    // como se fosse a da captura)
+    function legendaDaFoto(info) {
+
+        if (!info) return "";
+
+        const data = info.capturada_em ? new Date(info.capturada_em) : null;
+
+        const quando = data
+            ? data.toLocaleDateString("pt-BR") + " " +
+              data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+            : null;
+
+        if (info.origem === "camera") return quando ? `Câmera · ${quando}` : "Câmera";
+
+        return quando ? `Galeria · original ${quando}` : "Galeria · sem data original";
+    }
+
+    // Dados da foto nova no mesmo formato gravado no banco
+    const infoDaFotoNova = foto => ({
+        origem: foto.origem,
+        capturada_em: foto.capturadaEm ? foto.capturadaEm.toISOString() : null
+    });
+
     async function renderizarPreviaFotos() {
 
         previaFotos.replaceChildren();
@@ -318,9 +322,11 @@ export async function iniciarManutencoes(vinculo) {
             const item = document.createElement("figure");
             item.className = "foto-previa foto-salva";
 
+            const legenda = legendaDaFoto(fotosInfoSalvas[i]);
+
             item.append(
                 criarMiniatura(null, `Foto ${i + 1} (salva)`),
-                criarTexto("figcaption", "Salva")
+                criarTexto("figcaption", legenda ? `Salva · ${legenda}` : "Salva")
             );
 
             previaFotos.append(item);
@@ -350,6 +356,7 @@ export async function iniciarManutencoes(vinculo) {
 
             item.append(
                 criarMiniatura(foto.url, `Foto nova ${fotosSalvas.length + i + 1}`),
+                criarTexto("figcaption", legendaDaFoto(infoDaFotoNova(foto))),
                 remover
             );
 
@@ -381,7 +388,8 @@ export async function iniciarManutencoes(vinculo) {
         }
     }
 
-    async function adicionarFotos(entrada) {
+    // origem: "camera" (Tirar foto) ou "galeria"
+    async function adicionarFotos(entrada, origem) {
 
         const arquivos = [...(entrada.files || [])];
 
@@ -405,9 +413,26 @@ export async function iniciarManutencoes(vinculo) {
 
                 try {
 
-                    const blob = await comprimirFoto(arquivo);
+                    if (!arquivo?.type?.startsWith("image/")) {
+                        throw new Error("Arquivo não é imagem.");
+                    }
 
-                    fotosNovas.push({ blob, url: URL.createObjectURL(blob), caminho: null });
+                    // Data original lida ANTES de reduzir (a redução
+                    // descarta os dados internos do arquivo)
+                    const capturadaEm = await dataDaCaptura(arquivo, origem);
+
+                    // Versão original: sem marca, qualidade alta
+                    const original = await prepararOriginal(arquivo);
+
+                    fotosNovas.push({
+                        original,
+                        origem,
+                        capturadaEm,
+                        anexadaEm: new Date(),
+                        url: URL.createObjectURL(original),
+                        caminho: null,
+                        caminhoOriginal: null
+                    });
 
                 } catch (error) {
 
@@ -432,8 +457,8 @@ export async function iniciarManutencoes(vinculo) {
         }
     }
 
-    entradaCamera.addEventListener("change", () => adicionarFotos(entradaCamera));
-    entradaGaleria.addEventListener("change", () => adicionarFotos(entradaGaleria));
+    entradaCamera.addEventListener("change", () => adicionarFotos(entradaCamera, "camera"));
+    entradaGaleria.addEventListener("change", () => adicionarFotos(entradaGaleria, "galeria"));
 
     function limparFotosFormulario() {
 
@@ -441,13 +466,32 @@ export async function iniciarManutencoes(vinculo) {
 
         fotosNovas = [];
         fotosSalvas = [];
+        fotosInfoSalvas = [];
 
         renderizarPreviaFotos();
     }
 
-    // Envia as fotos novas; devolve a lista completa de caminhos.
-    // Fotos já enviadas numa tentativa anterior não vão de novo.
-    async function enviarFotosNovas() {
+    async function enviarArquivoFoto(caminho, blob) {
+
+        const { error } = await supabase.storage
+            .from(PASTA_FOTOS_MANUTENCAO)
+            .upload(caminho, blob, {
+                contentType: "image/jpeg",
+                upsert: false,
+                cacheControl: "3600"
+            });
+
+        if (error) {
+            error.envioFoto = true;
+            throw error;
+        }
+    }
+
+    // Envia as fotos novas: a versão IDENTIFICADA (com a marca, a que
+    // aparece no sistema) e a ORIGINAL (sem marca). Devolve os caminhos
+    // e os dados de cada foto. O que já foi enviado numa tentativa
+    // anterior não vai de novo.
+    async function enviarFotosNovas(local) {
 
         const lote = crypto.randomUUID();
 
@@ -455,34 +499,53 @@ export async function iniciarManutencoes(vinculo) {
 
         const caminhos = [...fotosSalvas];
 
+        // Fotos antigas sem dados (antes do script 13) ficam em branco
+        const info = fotosSalvas.map((_, i) => fotosInfoSalvas[i] || null);
+
         for (const foto of fotosNovas) {
 
             numero++;
 
-            if (!foto.caminho) {
+            // Local trocado depois de uma tentativa que falhou: a marca é
+            // refeita e enviada de novo (a original já enviada continua)
+            if (!foto.caminho || foto.localDaMarca !== local) {
+
+                // Marca gravada com o local que está sendo salvo
+                const identificada = await criarIdentificada(foto.original, {
+                    condominio: nomeCondominio,
+                    capturadaEm: foto.capturadaEm,
+                    origem: foto.origem,
+                    local,
+                    responsavel: nomeUsuario
+                });
 
                 const caminho = `${condominioId}/${lote}/${numero}.jpg`;
 
-                const { error } = await supabase.storage
-                    .from(PASTA_FOTOS_MANUTENCAO)
-                    .upload(caminho, foto.blob, {
-                        contentType: "image/jpeg",
-                        upsert: false,
-                        cacheControl: "3600"
-                    });
-
-                if (error) {
-                    error.envioFoto = true;
-                    throw error;
-                }
+                await enviarArquivoFoto(caminho, identificada);
 
                 foto.caminho = caminho;
+                foto.localDaMarca = local;
+            }
+
+            if (temRecursos13 && !foto.caminhoOriginal) {
+
+                const caminhoOriginal = foto.caminho.replace(/\.jpg$/, "-original.jpg");
+
+                await enviarArquivoFoto(caminhoOriginal, foto.original);
+
+                foto.caminhoOriginal = caminhoOriginal;
             }
 
             caminhos.push(foto.caminho);
+
+            info.push({
+                ...infoDaFotoNova(foto),
+                original: foto.caminhoOriginal,
+                anexada_em: (foto.anexadaEm ||= new Date()).toISOString()
+            });
         }
 
-        return caminhos;
+        return { caminhos, info };
     }
 
     // VÍDEO DA MANUTENÇÃO
@@ -891,12 +954,43 @@ export async function iniciarManutencoes(vinculo) {
         if (faltaColuna(error)) {
 
             temRecursos12 = false;
+            temRecursos13 = false;
 
             campoColaborador.disabled = true;
+
+        } else {
+
+            // Script 13: dados de cada foto + versão original
+            const { error: erro13 } = await supabase
+                .from("chamados")
+                .select("fotos_info")
+                .eq("condominio_id", condominioId)
+                .limit(1);
+
+            if (faltaColuna(erro13)) temRecursos13 = false;
         }
 
         atualizarBotoesFotos();
         atualizarBotaoVideo();
+    }
+
+    // Colaborador no histórico (linha do tempo). Só quem registra
+    // atualizações (administrador e zelador); se falhar, a manutenção
+    // já está salva e o colaborador continua no cadastro.
+    async function registrarColaboradorNoHistorico(chamadoId, colaborador) {
+
+        if (!podeEditar) return;
+
+        try {
+
+            await registrarAtualizacao(chamadoId, colaborador
+                ? `Colaborador responsável (empresa): ${colaborador}`
+                : "Colaborador responsável removido");
+
+        } catch (error) {
+
+            console.warn("Colaborador não registrado no histórico:", error);
+        }
     }
 
     const statusNomes = {
@@ -1231,8 +1325,6 @@ export async function iniciarManutencoes(vinculo) {
 
         mostrarLocalOutro(false);
 
-        mostrarColaboradorOutro(false);
-
         limparFotosFormulario();
 
         limparVideoFormulario();
@@ -1293,8 +1385,7 @@ export async function iniciarManutencoes(vinculo) {
         const colaborador = lerColaborador();
 
         if (!dados.titulo || !dados.local ||
-            !dados.categoria || !dados.descricao ||
-            (campoColaborador.value === COLABORADOR_OUTRO && !colaborador)) {
+            !dados.categoria || !dados.descricao) {
 
             mensagem.textContent = "Preencha os campos obrigatórios.";
 
@@ -1341,7 +1432,12 @@ export async function iniciarManutencoes(vinculo) {
 
                 dados.colaborador = colaborador;
 
-                dados.fotos = await enviarFotosNovas();
+                const fotos = await enviarFotosNovas(dados.local);
+
+                dados.fotos = fotos.caminhos;
+
+                // Data original e versão original de cada foto (script 13)
+                if (temRecursos13) dados.fotos_info = fotos.info;
 
                 dados.video = await enviarVideoNovo();
 
@@ -1379,9 +1475,15 @@ export async function iniciarManutencoes(vinculo) {
                     );
                 }
 
+                if (temRecursos12 && anterior &&
+                    (anterior.colaborador || null) !== (dados.colaborador || null)) {
+
+                    await registrarColaboradorNoHistorico(manutencaoEmEdicao, dados.colaborador);
+                }
+
             } else {
 
-                const { error } = await supabase
+                const { data: criado, error } = await supabase
                     .from("chamados")
                     .insert({
                         ...dados,
@@ -1391,6 +1493,10 @@ export async function iniciarManutencoes(vinculo) {
                     .single();
 
                 if (error) throw error;
+
+                if (dados.colaborador && criado?.id) {
+                    await registrarColaboradorNoHistorico(criado.id, dados.colaborador);
+                }
             }
 
             limparFormulario();
@@ -1475,6 +1581,8 @@ export async function iniciarManutencoes(vinculo) {
             cacheHistorico.clear();
 
             atualizarIndicadores();
+
+            atualizarSugestoesColaborador();
 
             renderizarManutencoes();
 
@@ -1742,26 +1850,180 @@ export async function iniciarManutencoes(vinculo) {
             }
         }
 
-        grade.replaceChildren(...links.map((url, i) => {
+        const infos = Array.isArray(m.fotos_info) ? m.fotos_info : [];
 
-            const descricao = `Foto ${i + 1} de ${links.length}: ${m.titulo}`;
+        const fotosVisor = links.map((url, i) => ({
+            url,
+            legenda: legendaDaFoto(infos[i]),
+            original: infos[i]?.original || null,
+            descricao: `Foto ${i + 1} de ${links.length}: ${m.titulo}`
+        }));
 
-            if (!url) {
+        grade.replaceChildren(...fotosVisor.map((foto, i) => {
+
+            if (!foto.url) {
                 return criarTexto("span", "Foto indisponível", "foto-indisponivel");
             }
 
-            // Toque abre a foto inteira em outra aba
+            const item = document.createElement("figure");
+            item.className = "manutencao-foto-item";
+
+            // Toque abre o visualizador (o link é a reserva sem JavaScript)
             const link = document.createElement("a");
             link.className = "manutencao-foto";
-            link.href = url;
+            link.href = foto.url;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
-            link.setAttribute("aria-label", `Abrir ${descricao}`);
+            link.setAttribute("aria-label", `Ampliar ${foto.descricao}`);
 
-            link.append(criarMiniatura(url, descricao));
+            link.append(criarMiniatura(foto.url, foto.descricao));
 
-            return link;
+            link.addEventListener("click", evento => {
+                evento.preventDefault();
+                abrirVisor(fotosVisor, i);
+            });
+
+            item.append(link);
+
+            if (foto.legenda) item.append(criarTexto("figcaption", foto.legenda));
+
+            return item;
         }));
+    }
+
+    // VISUALIZADOR DE FOTOS (ampliar, anterior/próxima, original)
+
+    let visor = null;
+
+    function montarVisor() {
+
+        const dialogo = document.createElement("dialog");
+        dialogo.className = "visor-fotos";
+        dialogo.setAttribute("aria-label", "Visualizar foto");
+
+        const area = document.createElement("div");
+        area.className = "visor-area";
+
+        const imagem = document.createElement("img");
+        imagem.className = "visor-imagem";
+
+        area.append(imagem);
+
+        const legenda = criarTexto("p", "", "visor-legenda");
+
+        const botao = (texto, classe, rotulo) => {
+            const b = criarTexto("button", texto, classe);
+            b.type = "button";
+            if (rotulo) b.setAttribute("aria-label", rotulo);
+            return b;
+        };
+
+        const anterior = botao("‹", "visor-navegar", "Foto anterior");
+        const proxima = botao("›", "visor-navegar", "Próxima foto");
+        const ampliar = botao("Ampliar", "visor-botao");
+        const fechar = botao("Fechar", "visor-botao");
+
+        const original = criarTexto("a", "Ver original (sem marca)", "visor-botao visor-original");
+        original.target = "_blank";
+        original.rel = "noopener noreferrer";
+        original.hidden = true;
+
+        const barra = document.createElement("div");
+        barra.className = "visor-barra";
+        barra.append(anterior, ampliar, original, fechar, proxima);
+
+        dialogo.append(area, legenda, barra);
+        modulo.append(dialogo);
+
+        const estado = { fotos: [], indice: 0, pedido: 0 };
+
+        function alternarZoom(forcar) {
+            const zoom = forcar ?? !area.classList.contains("ampliada");
+            area.classList.toggle("ampliada", zoom);
+            ampliar.textContent = zoom ? "Reduzir" : "Ampliar";
+            ampliar.setAttribute("aria-pressed", String(zoom));
+        }
+
+        async function mostrar(indice) {
+
+            const total = estado.fotos.length;
+
+            estado.indice = (indice + total) % total;
+
+            const foto = estado.fotos[estado.indice];
+
+            imagem.src = foto.url;
+            imagem.alt = foto.descricao;
+
+            legenda.textContent = [
+                `Foto ${estado.indice + 1} de ${total}`,
+                foto.legenda
+            ].filter(Boolean).join(" · ");
+
+            anterior.hidden = proxima.hidden = total < 2;
+
+            alternarZoom(false);
+
+            // Link temporário da versão original (sem marca)
+            original.hidden = true;
+
+            if (foto.original) {
+
+                const pedido = ++estado.pedido;
+
+                try {
+
+                    const [url] = await criarLinksFotosManutencao([foto.original]);
+
+                    if (url && pedido === estado.pedido) {
+                        original.href = url;
+                        original.hidden = false;
+                    }
+
+                } catch (error) {
+
+                    console.warn("Original indisponível:", error);
+                }
+            }
+        }
+
+        anterior.addEventListener("click", () => mostrar(estado.indice - 1));
+        proxima.addEventListener("click", () => mostrar(estado.indice + 1));
+        ampliar.addEventListener("click", () => alternarZoom());
+        imagem.addEventListener("dblclick", () => alternarZoom());
+        fechar.addEventListener("click", () => dialogo.close());
+
+        dialogo.addEventListener("keydown", evento => {
+            if (estado.fotos.length < 2) return;
+            if (evento.key === "ArrowLeft") mostrar(estado.indice - 1);
+            if (evento.key === "ArrowRight") mostrar(estado.indice + 1);
+        });
+
+        // Toque fora da foto fecha
+        dialogo.addEventListener("click", evento => {
+            if (evento.target === dialogo) dialogo.close();
+        });
+
+        return {
+            abrir(fotos, indice) {
+                estado.fotos = fotos.filter(f => f.url);
+                if (!estado.fotos.length) return;
+                const inicio = Math.max(0, estado.fotos.indexOf(fotos[indice]));
+                if (!dialogo.open) {
+                    if (dialogo.showModal) dialogo.showModal();
+                    else dialogo.setAttribute("open", "");
+                }
+                mostrar(inicio);
+            },
+            dialogo
+        };
+    }
+
+    function abrirVisor(fotos, indice) {
+
+        if (!visor) visor = montarVisor();
+
+        visor.abrir(fotos, indice);
     }
 
     // Quem registrou: primeiro registro do histórico ("Chamado aberto")
@@ -2319,6 +2581,7 @@ export async function iniciarManutencoes(vinculo) {
         fotosNovas.forEach(f => URL.revokeObjectURL(f.url));
         fotosNovas = [];
         fotosSalvas = Array.isArray(m.fotos) ? [...m.fotos] : [];
+        fotosInfoSalvas = Array.isArray(m.fotos_info) ? [...m.fotos_info] : [];
         renderizarPreviaFotos();
 
         // Vídeo já salvo fica (1 por manutenção)
@@ -2470,7 +2733,7 @@ export async function iniciarManutencoes(vinculo) {
     await Promise.all([
         carregarEquipamentos(),
         carregarWhatsappAdministracao(),
-        carregarEquipe(),
+        carregarMeuNome(),
         verificarRecursos12()
     ]);
 

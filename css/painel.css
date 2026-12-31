@@ -1558,3 +1558,134 @@ button:focus-visible {
     font-size: 13px;
     color: var(--primaria);
 }
+
+/* COLABORADOR LOGO ABAIXO DA EMPRESA (tela larga) */
+
+.campo-colaborador {
+    grid-column: 1;
+}
+
+/* LEGENDAS E VISUALIZADOR DAS FOTOS */
+
+.aviso-identificacao {
+    font-style: italic;
+}
+
+.foto-previa figcaption {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.manutencao-foto-item {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.manutencao-foto-item figcaption {
+    font-size: 11px;
+    line-height: 1.3;
+    color: var(--cinza);
+}
+
+.visor-fotos {
+    width: min(100vw, 1100px);
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: auto;
+    padding: 0;
+    border: none;
+    background: #0b1220;
+    color: white;
+}
+
+.visor-fotos[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.visor-fotos::backdrop {
+    background: rgba(2, 6, 23, 0.85);
+}
+
+.visor-area {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+    touch-action: pinch-zoom pan-x pan-y;
+}
+
+.visor-imagem {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    cursor: zoom-in;
+}
+
+.visor-area.ampliada {
+    display: block;
+}
+
+.visor-area.ampliada .visor-imagem {
+    max-width: none;
+    max-height: none;
+    width: 250%;
+    cursor: zoom-out;
+}
+
+.visor-legenda {
+    padding: 8px 14px 0;
+    font-size: 14px;
+    text-align: center;
+    color: #e2e8f0;
+}
+
+.visor-barra {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+}
+
+.visor-botao,
+.visor-navegar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: white;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.visor-navegar {
+    min-width: 48px;
+    font-size: 24px;
+    line-height: 1;
+}
+
+.visor-botao[hidden],
+.visor-navegar[hidden] {
+    display: none;
+}
+
+.visor-botao:focus-visible,
+.visor-navegar:focus-visible {
+    outline: 3px solid var(--destaque);
+    outline-offset: 2px;
+}

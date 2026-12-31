@@ -193,24 +193,27 @@
                         maxlength="150">
                 </div>
 
-                <div class="campo">
+                <div class="campo campo-colaborador">
                     <label for="colaborador-manutencao">
                         Colaborador responsável
                     </label>
 
-                    <!-- Nomes da equipe (script 12) + "Outro" para digitar -->
-                    <select id="colaborador-manutencao">
-                        <option value="">Não definido</option>
-                        <option value="__outro">Outro (digitar)</option>
-                    </select>
-
+                    <!-- Funcionário da EMPRESA que executou o serviço
+                         (não é quem registrou a manutenção) -->
                     <input
                         type="text"
-                        id="colaborador-outro-manutencao"
-                        aria-label="Digite o nome do colaborador"
+                        id="colaborador-manutencao"
+                        list="colaboradores-anteriores"
                         placeholder="Ex.: técnico da empresa"
                         maxlength="100"
-                        hidden>
+                        autocomplete="off"
+                        aria-describedby="ajuda-colaborador-manutencao">
+
+                    <datalist id="colaboradores-anteriores"></datalist>
+
+                    <small id="ajuda-colaborador-manutencao">
+                        Funcionário da empresa que executou o serviço.
+                    </small>
                 </div>
 
                 <div class="campo campo-completo">
@@ -267,6 +270,11 @@
 
                     <small id="aviso-fotos-manutencao">
                         Até 6 fotos. A foto é reduzida no celular antes de enviar.
+                    </small>
+
+                    <small class="aviso-identificacao">
+                        Ao salvar, cada foto recebe a identificação: condomínio,
+                        data e hora da captura, local e quem registrou.
                     </small>
 
                     <!-- VÍDEO: 1 por manutenção, até 30 segundos -->

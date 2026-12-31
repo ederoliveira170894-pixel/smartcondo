@@ -44,16 +44,22 @@ function carregarImagem(arquivo) {
     });
 }
 
-export async function comprimirFoto(arquivo) {
+// opcoes (todas opcionais; sem elas, o comportamento das vistorias):
+//   ladoMaximo, qualidade
+//   desenhar(contexto, largura, altura): desenha por cima (ex.: marca)
+export async function comprimirFoto(arquivo, opcoes = {}) {
 
     if (!arquivo?.type?.startsWith("image/")) {
         throw new Error("Escolha um arquivo de imagem.");
     }
 
+    const ladoMaximo = opcoes.ladoMaximo || LADO_MAXIMO;
+    const qualidade = opcoes.qualidade || QUALIDADE;
+
     const imagem = await carregarImagem(arquivo);
 
     const escala = Math.min(1,
-        LADO_MAXIMO / Math.max(imagem.naturalWidth, imagem.naturalHeight));
+        ladoMaximo / Math.max(imagem.naturalWidth, imagem.naturalHeight));
 
     const largura = Math.max(1, Math.round(imagem.naturalWidth * escala));
     const altura = Math.max(1, Math.round(imagem.naturalHeight * escala));
@@ -69,8 +75,10 @@ export async function comprimirFoto(arquivo) {
     contexto.fillRect(0, 0, largura, altura);
     contexto.drawImage(imagem, 0, 0, largura, altura);
 
+    opcoes.desenhar?.(contexto, largura, altura);
+
     const blob = await new Promise(resolver =>
-        tela.toBlob(resolver, "image/jpeg", QUALIDADE));
+        tela.toBlob(resolver, "image/jpeg", qualidade));
 
     if (!blob) throw new Error("Não foi possível preparar a foto.");
 
