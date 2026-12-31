@@ -1,8 +1,37 @@
 
 import { supabase } from "../services/supabase.js";
+import { comprimirFoto } from "./fotos-vistorias.js";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // MÓDULO DE MANUTENÇÕES
+
+// Fotos das manutenções: pasta privada do script 12
+const PASTA_FOTOS_MANUTENCAO = "manutencoes-fotos";
+const MAX_FOTOS_MANUTENCAO = 6;
+
+// Vídeo: 1 por manutenção, até 30 segundos, qualidade reduzida
+// (cerca de 1 Mbps: 30 s ≈ 4 MB). Pasta privada do script 12.
+const PASTA_VIDEOS_MANUTENCAO = "manutencoes-videos";
+const DURACAO_MAX_VIDEO = 30;
+const TAMANHO_MAX_VIDEO = 20 * 1024 * 1024;
+
+const TIPOS_GRAVACAO = [
+    "video/mp4;codecs=avc1,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm"
+];
+
+const EXTENSAO_VIDEO = {
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+    "video/quicktime": "mov"
+};
+
+// Coluna inexistente (script 12 ainda não rodado)
+const faltaColuna = error =>
+    error?.code === "42703" || error?.code === "PGRST204";
 
 export async function iniciarManutencoes(vinculo) {
 
@@ -39,6 +68,7 @@ export async function iniciarManutencoes(vinculo) {
     let manutencoes = [];
     let equipamentos = new Map();
     let manutencaoEmEdicao = null;
+    let manutencaoAberta = null;
     let salvando = false;
     let whatsappAdministracao = null;
 
@@ -58,6 +88,35 @@ export async function iniciarManutencoes(vinculo) {
     const filtroEquipamento = elemento("filtro-equipamento");
     const campoLocal = elemento("local-manutencao");
     const campoLocalOutro = elemento("local-outro-manutencao");
+    const campoColaborador = elemento("colaborador-manutencao");
+    const campoColaboradorOutro = elemento("colaborador-outro-manutencao");
+    const entradaCamera = elemento("camera-manutencao");
+    const entradaGaleria = elemento("fotos-manutencao");
+    const previaFotos = elemento("previa-fotos-manutencao");
+    const avisoFotos = elemento("aviso-fotos-manutencao");
+
+    // Script 12 (fotos e colaborador) disponível no banco
+    let temRecursos12 = true;
+
+    // Fotos do formulário: já salvas (caminhos) e novas (ainda no celular)
+    let fotosSalvas = [];
+    let fotosNovas = [];
+    let preparandoFotos = false;
+
+    // Vídeo do formulário: já salvo (caminho) ou novo (ainda no celular)
+    let videoSalvo = null;
+    let videoNovo = null;
+
+    const botaoVideo = elemento("btn-video-manutencao");
+    const botaoVideoArquivo = elemento("btn-video-arquivo-manutencao");
+    const entradaVideoArquivo = elemento("video-arquivo-manutencao");
+    const gravadorVideo = elemento("gravador-video-manutencao");
+    const telaCamera = elemento("camera-video-manutencao");
+    const tempoVideo = elemento("tempo-video-manutencao");
+    const botaoGravar = elemento("btn-gravar-video");
+    const botaoFecharCamera = elemento("btn-fechar-camera-video");
+    const previaVideo = elemento("previa-video-manutencao");
+    const avisoVideo = elemento("aviso-video-manutencao");
 
     // LOCAL / PAVIMENTO
     // Lista fixa de pavimentos + "Outro local" para digitar
@@ -106,6 +165,738 @@ export async function iniciarManutencoes(vinculo) {
             mostrarLocalOutro(true);
             campoLocalOutro.value = local || "";
         }
+    }
+
+    // COLABORADOR RESPONSÁVEL
+    // Nomes da equipe (função listar_equipe do script 12) +
+    // "Outro" para digitar (ex.: técnico da empresa)
+
+    const COLABORADOR_OUTRO = "__outro";
+
+    function mostrarColaboradorOutro(mostrar) {
+
+        campoColaboradorOutro.hidden = !mostrar;
+        campoColaboradorOutro.required = mostrar;
+
+        if (!mostrar) campoColaboradorOutro.value = "";
+    }
+
+    campoColaborador.addEventListener("change", () => {
+
+        const outro = campoColaborador.value === COLABORADOR_OUTRO;
+
+        mostrarColaboradorOutro(outro);
+
+        if (outro) campoColaboradorOutro.focus();
+    });
+
+    function lerColaborador() {
+
+        const valor = campoColaborador.value === COLABORADOR_OUTRO
+            ? campoColaboradorOutro.value.trim()
+            : campoColaborador.value;
+
+        return valor || null;
+    }
+
+    function preencherColaborador(nome) {
+
+        if (!nome) {
+
+            campoColaborador.value = "";
+            mostrarColaboradorOutro(false);
+
+            return;
+        }
+
+        const naLista = [...campoColaborador.options].some(
+            o => o.value === nome && o.value !== COLABORADOR_OUTRO
+        );
+
+        if (naLista) {
+
+            campoColaborador.value = nome;
+            mostrarColaboradorOutro(false);
+
+        } else {
+
+            // Quem saiu da equipe ou foi digitado
+            campoColaborador.value = COLABORADOR_OUTRO;
+            mostrarColaboradorOutro(true);
+            campoColaboradorOutro.value = nome;
+        }
+    }
+
+    async function carregarEquipe() {
+
+        const { data, error } = await supabase
+            .rpc("listar_equipe", { p_condominio: condominioId });
+
+        // Sem o script 12: fica só o "Outro (digitar)"
+        if (error) {
+            console.warn("Lista da equipe indisponível:", error.message);
+            return;
+        }
+
+        const nomes = [...new Set((data || []).map(p => p.nome).filter(Boolean))];
+
+        const outro = campoColaborador.querySelector(`option[value="${COLABORADOR_OUTRO}"]`);
+
+        nomes.forEach(nome => campoColaborador.insertBefore(new Option(nome, nome), outro));
+    }
+
+    // FOTOS DA MANUTENÇÃO
+    // "Tirar foto" abre direto a câmera; "Galeria" escolhe fotos já
+    // tiradas. A foto é reduzida no celular (sem a localização GPS)
+    // e enviada para a pasta privada ao salvar. Fotos salvas não são
+    // apagadas pelo aplicativo (evidência).
+
+    const totalFotos = () => fotosSalvas.length + fotosNovas.length;
+
+    function atualizarBotoesFotos() {
+
+        const cheio = totalFotos() >= MAX_FOTOS_MANUTENCAO;
+
+        const bloqueado = !temRecursos12 || !podeAbrir || cheio || preparandoFotos;
+
+        [entradaCamera, entradaGaleria].forEach(entrada => {
+            entrada.disabled = bloqueado;
+            entrada.closest(".btn-foto").classList.toggle("desativado", bloqueado);
+        });
+
+        if (!temRecursos12) {
+
+            avisoFotos.textContent =
+                "Fotos indisponíveis: falta executar o script 12 no Supabase.";
+
+        } else if (preparandoFotos) {
+
+            avisoFotos.textContent = "Preparando foto...";
+
+        } else {
+
+            avisoFotos.textContent = cheio
+                ? `Limite de ${MAX_FOTOS_MANUTENCAO} fotos atingido.`
+                : `${totalFotos()} de ${MAX_FOTOS_MANUTENCAO} fotos. ` +
+                  "A foto é reduzida no celular antes de enviar.";
+        }
+    }
+
+    // Links temporários (5 minutos) para ver fotos salvas
+    async function criarLinksFotosManutencao(caminhos) {
+
+        if (!caminhos.length) return [];
+
+        const { data, error } = await supabase.storage
+            .from(PASTA_FOTOS_MANUTENCAO)
+            .createSignedUrls(caminhos, 300);
+
+        if (error) throw error;
+
+        return (data || []).map(d => d?.signedUrl || null);
+    }
+
+    function criarMiniatura(url, descricao) {
+
+        const imagem = document.createElement("img");
+
+        imagem.alt = descricao;
+        imagem.loading = "lazy";
+        imagem.decoding = "async";
+
+        if (url) imagem.src = url;
+
+        return imagem;
+    }
+
+    async function renderizarPreviaFotos() {
+
+        previaFotos.replaceChildren();
+
+        const salvas = fotosSalvas.map((_, i) => {
+
+            const item = document.createElement("figure");
+            item.className = "foto-previa foto-salva";
+
+            item.append(
+                criarMiniatura(null, `Foto ${i + 1} (salva)`),
+                criarTexto("figcaption", "Salva")
+            );
+
+            previaFotos.append(item);
+
+            return item;
+        });
+
+        fotosNovas.forEach((foto, i) => {
+
+            const item = document.createElement("figure");
+            item.className = "foto-previa";
+
+            const remover = criarTexto("button", "×", "foto-remover");
+            remover.type = "button";
+            remover.setAttribute("aria-label", `Remover foto nova ${i + 1}`);
+
+            remover.addEventListener("click", () => {
+
+                if (salvando) return;
+
+                URL.revokeObjectURL(foto.url);
+
+                fotosNovas = fotosNovas.filter(f => f !== foto);
+
+                renderizarPreviaFotos();
+            });
+
+            item.append(
+                criarMiniatura(foto.url, `Foto nova ${fotosSalvas.length + i + 1}`),
+                remover
+            );
+
+            previaFotos.append(item);
+        });
+
+        atualizarBotoesFotos();
+
+        // Miniaturas das fotos já salvas (link temporário)
+        if (salvas.length) {
+
+            const caminhos = [...fotosSalvas];
+
+            try {
+
+                const links = await criarLinksFotosManutencao(caminhos);
+
+                // Formulário trocou enquanto carregava
+                if (caminhos.join() !== fotosSalvas.join()) return;
+
+                salvas.forEach((item, i) => {
+                    if (links[i]) item.querySelector("img").src = links[i];
+                });
+
+            } catch (error) {
+
+                console.warn("Miniaturas indisponíveis:", error);
+            }
+        }
+    }
+
+    async function adicionarFotos(entrada) {
+
+        const arquivos = [...(entrada.files || [])];
+
+        // Permite escolher a mesma foto de novo depois
+        entrada.value = "";
+
+        if (!arquivos.length || salvando || preparandoFotos) return;
+
+        const vagas = MAX_FOTOS_MANUTENCAO - totalFotos();
+
+        if (vagas <= 0) return;
+
+        preparandoFotos = true;
+        atualizarBotoesFotos();
+
+        let falhas = 0;
+
+        try {
+
+            for (const arquivo of arquivos.slice(0, vagas)) {
+
+                try {
+
+                    const blob = await comprimirFoto(arquivo);
+
+                    fotosNovas.push({ blob, url: URL.createObjectURL(blob), caminho: null });
+
+                } catch (error) {
+
+                    console.warn("Foto ignorada:", error);
+
+                    falhas++;
+                }
+            }
+
+        } finally {
+
+            preparandoFotos = false;
+        }
+
+        await renderizarPreviaFotos();
+
+        if (arquivos.length > vagas) {
+            avisoFotos.textContent =
+                `Limite de ${MAX_FOTOS_MANUTENCAO} fotos: algumas não foram adicionadas.`;
+        } else if (falhas) {
+            avisoFotos.textContent = "Um arquivo não é uma imagem válida e foi ignorado.";
+        }
+    }
+
+    entradaCamera.addEventListener("change", () => adicionarFotos(entradaCamera));
+    entradaGaleria.addEventListener("change", () => adicionarFotos(entradaGaleria));
+
+    function limparFotosFormulario() {
+
+        fotosNovas.forEach(f => URL.revokeObjectURL(f.url));
+
+        fotosNovas = [];
+        fotosSalvas = [];
+
+        renderizarPreviaFotos();
+    }
+
+    // Envia as fotos novas; devolve a lista completa de caminhos.
+    // Fotos já enviadas numa tentativa anterior não vão de novo.
+    async function enviarFotosNovas() {
+
+        const lote = crypto.randomUUID();
+
+        let numero = fotosSalvas.length;
+
+        const caminhos = [...fotosSalvas];
+
+        for (const foto of fotosNovas) {
+
+            numero++;
+
+            if (!foto.caminho) {
+
+                const caminho = `${condominioId}/${lote}/${numero}.jpg`;
+
+                const { error } = await supabase.storage
+                    .from(PASTA_FOTOS_MANUTENCAO)
+                    .upload(caminho, foto.blob, {
+                        contentType: "image/jpeg",
+                        upsert: false,
+                        cacheControl: "3600"
+                    });
+
+                if (error) {
+                    error.envioFoto = true;
+                    throw error;
+                }
+
+                foto.caminho = caminho;
+            }
+
+            caminhos.push(foto.caminho);
+        }
+
+        return caminhos;
+    }
+
+    // VÍDEO DA MANUTENÇÃO
+    // Gravado dentro do aplicativo (câmera traseira, 720p, ~1 Mbps),
+    // para no máximo 30 segundos. Sem gravação no navegador, usa a
+    // câmera do aparelho e confere duração e tamanho.
+
+    const suportaGravacao = Boolean(
+        navigator.mediaDevices?.getUserMedia && window.MediaRecorder
+    );
+
+    const gravacao = {
+        stream: null,
+        gravador: null,
+        partes: [],
+        inicio: 0,
+        relogio: null,
+        descartar: false
+    };
+
+    const gravando = () => gravacao.gravador?.state === "recording";
+
+    const formatarTempo = s =>
+        `00:${String(Math.min(DURACAO_MAX_VIDEO, Math.floor(s))).padStart(2, "0")}`;
+
+    function atualizarBotaoVideo() {
+
+        const ocupado = Boolean(videoSalvo || videoNovo) ||
+            Boolean(gravacao.stream);
+
+        const bloqueado = !temRecursos12 || !podeAbrir || ocupado;
+
+        botaoVideo.hidden = !suportaGravacao;
+        botaoVideoArquivo.hidden = suportaGravacao;
+
+        botaoVideo.disabled = bloqueado;
+        entradaVideoArquivo.disabled = bloqueado;
+        botaoVideoArquivo.classList.toggle("desativado", bloqueado);
+
+        if (!temRecursos12) {
+            avisoVideo.textContent =
+                "Vídeo indisponível: falta executar o script 12 no Supabase.";
+        } else if (videoSalvo || videoNovo) {
+            avisoVideo.textContent = "1 vídeo por manutenção.";
+        } else {
+            avisoVideo.textContent =
+                "1 vídeo de até 30 segundos, gravado em qualidade reduzida.";
+        }
+    }
+
+    function escolherTipoGravacao() {
+
+        const tipo = TIPOS_GRAVACAO.find(t => MediaRecorder.isTypeSupported?.(t)) || "";
+
+        const base = tipo.split(";")[0] || "video/webm";
+
+        return { tipo, base, extensao: EXTENSAO_VIDEO[base] || "webm" };
+    }
+
+    async function abrirCamera() {
+
+        if (gravacao.stream || !suportaGravacao) return;
+
+        const video = {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            frameRate: { ideal: 24, max: 30 }
+        };
+
+        botaoVideo.disabled = true;
+
+        try {
+
+            try {
+                gravacao.stream = await navigator.mediaDevices.getUserMedia({ video, audio: true });
+            } catch (error) {
+                // Sem microfone liberado: grava só a imagem
+                if (error?.name !== "NotAllowedError" && error?.name !== "NotFoundError") throw error;
+                gravacao.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+            }
+
+        } catch (error) {
+
+            console.warn("Câmera indisponível:", error);
+
+            avisoVideo.textContent =
+                "Não foi possível abrir a câmera. Libere o acesso à câmera no navegador.";
+
+            botaoVideo.disabled = false;
+
+            return;
+        }
+
+        telaCamera.srcObject = gravacao.stream;
+        telaCamera.play?.().catch(() => {});
+
+        gravadorVideo.hidden = false;
+        tempoVideo.textContent = `00:00 / ${formatarTempo(DURACAO_MAX_VIDEO)}`;
+        botaoGravar.textContent = "● Iniciar gravação";
+        botaoGravar.classList.remove("gravando");
+
+        // Saiu da tela de Manutenções: desliga a câmera
+        gravacao.relogio = setInterval(() => {
+
+            if (!modulo.isConnected) {
+                fecharCamera();
+                return;
+            }
+
+            if (!gravando()) return;
+
+            const segundos = (performance.now() - gravacao.inicio) / 1000;
+
+            tempoVideo.textContent =
+                `${formatarTempo(segundos)} / ${formatarTempo(DURACAO_MAX_VIDEO)}`;
+
+            if (segundos >= DURACAO_MAX_VIDEO) pararGravacao();
+
+        }, 250);
+
+        atualizarBotaoVideo();
+
+        gravadorVideo.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    }
+
+    function iniciarGravacao() {
+
+        if (!gravacao.stream || gravando()) return;
+
+        const { tipo, base, extensao } = escolherTipoGravacao();
+
+        const opcoes = { videoBitsPerSecond: 1000000, audioBitsPerSecond: 64000 };
+
+        if (tipo) opcoes.mimeType = tipo;
+
+        try {
+            gravacao.gravador = new MediaRecorder(gravacao.stream, opcoes);
+        } catch (error) {
+            console.warn("Gravação indisponível:", error);
+            avisoVideo.textContent = "Este celular não permite gravar vídeo pelo navegador.";
+            return;
+        }
+
+        gravacao.partes = [];
+        gravacao.descartar = false;
+
+        gravacao.gravador.ondataavailable = evento => {
+            if (evento.data?.size) gravacao.partes.push(evento.data);
+        };
+
+        gravacao.gravador.onstop = () => {
+
+            const partes = gravacao.partes;
+            const descartar = gravacao.descartar;
+            const duracao = (performance.now() - gravacao.inicio) / 1000;
+
+            gravacao.partes = [];
+            gravacao.gravador = null;
+
+            desligarCamera();
+
+            if (descartar || !partes.length) {
+                atualizarBotaoVideo();
+                return;
+            }
+
+            const blob = new Blob(partes, { type: base });
+
+            if (blob.size > TAMANHO_MAX_VIDEO) {
+                avisoVideo.textContent = "O vídeo ficou grande demais. Grave de novo, mais curto.";
+                atualizarBotaoVideo();
+                return;
+            }
+
+            videoNovo = {
+                blob,
+                tipo: base,
+                extensao,
+                url: URL.createObjectURL(blob),
+                duracao,
+                caminho: null
+            };
+
+            renderizarPreviaVideo();
+        };
+
+        gravacao.inicio = performance.now();
+        gravacao.gravador.start(1000);
+
+        botaoGravar.textContent = "■ Parar gravação";
+        botaoGravar.classList.add("gravando");
+    }
+
+    function pararGravacao() {
+
+        if (gravando()) gravacao.gravador.stop();
+    }
+
+    function desligarCamera() {
+
+        clearInterval(gravacao.relogio);
+        gravacao.relogio = null;
+
+        gravacao.stream?.getTracks().forEach(t => t.stop());
+        gravacao.stream = null;
+
+        telaCamera.srcObject = null;
+        gravadorVideo.hidden = true;
+    }
+
+    // Fecha sem guardar o que estiver sendo gravado
+    function fecharCamera() {
+
+        if (gravando()) {
+            gravacao.descartar = true;
+            gravacao.gravador.stop();
+            return;
+        }
+
+        desligarCamera();
+        atualizarBotaoVideo();
+    }
+
+    botaoVideo.addEventListener("click", abrirCamera);
+
+    botaoGravar.addEventListener("click", () => {
+        if (gravando()) pararGravacao();
+        else iniciarGravacao();
+    });
+
+    botaoFecharCamera.addEventListener("click", fecharCamera);
+
+    window.addEventListener("pagehide", fecharCamera);
+
+    // Câmera do aparelho (sem gravação no navegador)
+    function duracaoDoArquivo(url) {
+
+        return new Promise(resolver => {
+
+            const v = document.createElement("video");
+
+            v.preload = "metadata";
+            v.muted = true;
+
+            v.onloadedmetadata = () => resolver(v.duration);
+            v.onerror = () => resolver(NaN);
+
+            v.src = url;
+        });
+    }
+
+    entradaVideoArquivo.addEventListener("change", async () => {
+
+        const arquivo = entradaVideoArquivo.files?.[0];
+
+        entradaVideoArquivo.value = "";
+
+        if (!arquivo || videoNovo || videoSalvo) return;
+
+        const base = (arquivo.type || "").split(";")[0];
+
+        if (!EXTENSAO_VIDEO[base]) {
+            avisoVideo.textContent = "Formato de vídeo não aceito (use MP4, WebM ou MOV).";
+            return;
+        }
+
+        if (arquivo.size > TAMANHO_MAX_VIDEO) {
+            avisoVideo.textContent = "Vídeo grande demais (máximo 20 MB). Grave até 30 segundos.";
+            return;
+        }
+
+        const url = URL.createObjectURL(arquivo);
+
+        const duracao = await duracaoDoArquivo(url);
+
+        if (Number.isFinite(duracao) && duracao > DURACAO_MAX_VIDEO + 1) {
+            URL.revokeObjectURL(url);
+            avisoVideo.textContent = "O vídeo passa de 30 segundos. Grave de novo, mais curto.";
+            return;
+        }
+
+        videoNovo = { blob: arquivo, tipo: base, extensao: EXTENSAO_VIDEO[base], url, duracao, caminho: null };
+
+        renderizarPreviaVideo();
+    });
+
+    // Links temporários do vídeo (30 minutos: dá tempo de assistir)
+    async function criarLinkVideo(caminho) {
+
+        const { data, error } = await supabase.storage
+            .from(PASTA_VIDEOS_MANUTENCAO)
+            .createSignedUrls([caminho], 1800);
+
+        if (error) throw error;
+
+        return data?.[0]?.signedUrl || null;
+    }
+
+    function criarPlayer(url, descricao) {
+
+        const player = document.createElement("video");
+
+        player.controls = true;
+        player.playsInline = true;
+        player.preload = "metadata";
+        player.setAttribute("aria-label", descricao);
+
+        if (url) player.src = url;
+
+        return player;
+    }
+
+    async function renderizarPreviaVideo() {
+
+        previaVideo.replaceChildren();
+
+        const caminho = videoSalvo;
+
+        if (videoNovo) {
+
+            const remover = criarTexto("button", "Remover vídeo", "btn-secundario");
+            remover.type = "button";
+
+            remover.addEventListener("click", () => {
+
+                if (salvando) return;
+
+                URL.revokeObjectURL(videoNovo.url);
+
+                videoNovo = null;
+
+                renderizarPreviaVideo();
+            });
+
+            previaVideo.append(
+                criarPlayer(videoNovo.url, "Vídeo novo da manutenção"),
+                remover
+            );
+
+        } else if (caminho) {
+
+            const player = criarPlayer(null, "Vídeo salvo da manutenção");
+
+            previaVideo.append(player, criarTexto("small", "Vídeo salvo"));
+
+            criarLinkVideo(caminho)
+                .then(url => { if (url && videoSalvo === caminho) player.src = url; })
+                .catch(error => console.warn("Vídeo indisponível:", error));
+        }
+
+        previaVideo.hidden = !previaVideo.childElementCount;
+
+        atualizarBotaoVideo();
+    }
+
+    function limparVideoFormulario() {
+
+        fecharCamera();
+
+        if (videoNovo) URL.revokeObjectURL(videoNovo.url);
+
+        videoNovo = null;
+        videoSalvo = null;
+
+        renderizarPreviaVideo();
+    }
+
+    // Envia o vídeo novo; devolve o caminho (ou o já salvo)
+    async function enviarVideoNovo() {
+
+        if (!videoNovo) return videoSalvo;
+
+        if (!videoNovo.caminho) {
+
+            const caminho = `${condominioId}/${crypto.randomUUID()}/video.${videoNovo.extensao}`;
+
+            const { error } = await supabase.storage
+                .from(PASTA_VIDEOS_MANUTENCAO)
+                .upload(caminho, videoNovo.blob, {
+                    contentType: videoNovo.tipo,
+                    upsert: false,
+                    cacheControl: "3600"
+                });
+
+            if (error) {
+                error.envioFoto = true;
+                throw error;
+            }
+
+            videoNovo.caminho = caminho;
+        }
+
+        return videoNovo.caminho;
+    }
+
+    // Confere se o script 12 foi executado (colunas novas)
+    async function verificarRecursos12() {
+
+        const { error } = await supabase
+            .from("chamados")
+            .select("colaborador, fotos, video")
+            .eq("condominio_id", condominioId)
+            .limit(1);
+
+        if (faltaColuna(error)) {
+
+            temRecursos12 = false;
+
+            campoColaborador.disabled = true;
+        }
+
+        atualizarBotoesFotos();
+        atualizarBotaoVideo();
     }
 
     const statusNomes = {
@@ -440,6 +1231,12 @@ export async function iniciarManutencoes(vinculo) {
 
         mostrarLocalOutro(false);
 
+        mostrarColaboradorOutro(false);
+
+        limparFotosFormulario();
+
+        limparVideoFormulario();
+
         // O reset não limpa o campo oculto: volta para "Nenhum"
         selecionarEquipamento("");
 
@@ -493,8 +1290,11 @@ export async function iniciarManutencoes(vinculo) {
 
         if (!podeEditar) dados.status = "pendente";
 
+        const colaborador = lerColaborador();
+
         if (!dados.titulo || !dados.local ||
-            !dados.categoria || !dados.descricao) {
+            !dados.categoria || !dados.descricao ||
+            (campoColaborador.value === COLABORADOR_OUTRO && !colaborador)) {
 
             mensagem.textContent = "Preencha os campos obrigatórios.";
 
@@ -504,6 +1304,7 @@ export async function iniciarManutencoes(vinculo) {
         if (dados.titulo.length > 150 ||
             dados.local.length > 150 ||
             (dados.empresa && dados.empresa.length > 150) ||
+            (colaborador && colaborador.length > 100) ||
             dados.descricao.length > 5000) {
 
             mensagem.textContent = "O texto excede o limite permitido.";
@@ -511,11 +1312,41 @@ export async function iniciarManutencoes(vinculo) {
             return;
         }
 
+        if (preparandoFotos) {
+
+            mensagem.textContent = "Aguarde: a foto ainda está sendo preparada.";
+
+            return;
+        }
+
+        if (gravacao.stream) {
+
+            mensagem.textContent = gravando()
+                ? "Pare a gravação do vídeo antes de salvar."
+                : "Grave o vídeo ou feche a câmera antes de salvar.";
+
+            return;
+        }
+
         salvando = true;
         botaoSalvar.disabled = true;
-        botaoSalvar.textContent = "Salvando...";
+        botaoSalvar.textContent = videoNovo && !videoNovo.caminho
+            ? "Enviando vídeo..."
+            : fotosNovas.length ? "Enviando fotos..." : "Salvando...";
 
         try {
+
+            // Colaborador e fotos só com o script 12 no banco
+            if (temRecursos12) {
+
+                dados.colaborador = colaborador;
+
+                dados.fotos = await enviarFotosNovas();
+
+                dados.video = await enviarVideoNovo();
+
+                botaoSalvar.textContent = "Salvando...";
+            }
 
             if (manutencaoEmEdicao) {
 
@@ -574,7 +1405,9 @@ export async function iniciarManutencoes(vinculo) {
 
             mensagem.textContent = erroDeTrava(error)
                 ? "Esta manutenção já foi concluída: a edição está bloqueada."
-                : "Não foi possível salvar a manutenção.";
+                : error?.envioFoto
+                    ? "Não foi possível enviar as fotos ou o vídeo. Verifique a internet e tente de novo."
+                    : "Não foi possível salvar a manutenção.";
 
         } finally {
 
@@ -695,6 +1528,7 @@ export async function iniciarManutencoes(vinculo) {
                 m.descricao,
                 m.local,
                 m.empresa,
+                m.colaborador,
                 categoriaNomes[m.categoria] || m.categoria,
                 equipamentos.get(m.equipamento_id)?.nome
             ].join(" "));
@@ -770,6 +1604,12 @@ export async function iniciarManutencoes(vinculo) {
 
         if (m.empresa) linhas.push(`Empresa: ${m.empresa}`);
 
+        if (m.colaborador) linhas.push(`Colaborador responsável: ${m.colaborador}`);
+
+        if (m.fotos?.length) linhas.push(`Fotos: ${m.fotos.length} (ver no SmartCondo)`);
+
+        if (m.video) linhas.push("Vídeo: 1 (ver no SmartCondo)");
+
         const descricao = m.descricao.length > 700
             ? m.descricao.slice(0, 700) + "..."
             : m.descricao;
@@ -788,26 +1628,216 @@ export async function iniciarManutencoes(vinculo) {
         return link;
     }
 
+    // CARTÃO EM SANFONA
+    // Recolhido: só o título e a seta (a cor da borda indica o status).
+    // Só uma manutenção aberta por vez; os botões ficam fora do título,
+    // então não abrem nem fecham o cartão.
+
+    function abrirCartao(card, abrir) {
+
+        card.classList.toggle("aberta", abrir);
+        card.querySelector(".manutencao-cabecalho").setAttribute("aria-expanded", String(abrir));
+        card.querySelector(".manutencao-corpo").inert = !abrir;
+    }
+
+    function recolherCartoes() {
+
+        lista.querySelectorAll(".manutencao-item.aberta")
+            .forEach(card => abrirCartao(card, false));
+    }
+
+    function alternarCartao(card, m) {
+
+        const abrir = !card.classList.contains("aberta");
+
+        recolherCartoes();
+
+        abrirCartao(card, abrir);
+
+        manutencaoAberta = abrir ? m.id : null;
+
+        if (abrir) {
+            mostrarQuemRegistrou(m, card);
+            mostrarFotosCartao(m, card);
+            mostrarVideoCartao(m, card);
+        }
+    }
+
+    // Link do vídeo guardado por 25 min (vale 30)
+    const cacheLinksVideo = new Map();
+
+    async function mostrarVideoCartao(m, card) {
+
+        const secao = card.querySelector(".manutencao-video");
+
+        if (!secao || secao.querySelector("video")) return;
+
+        const guardado = cacheLinksVideo.get(m.video);
+
+        let url = guardado && Date.now() - guardado.quando < 1500000 ? guardado.url : null;
+
+        if (!url) {
+
+            try {
+
+                url = await criarLinkVideo(m.video);
+
+                cacheLinksVideo.set(m.video, { url, quando: Date.now() });
+
+            } catch (error) {
+
+                console.error("Erro ao carregar vídeo:", error);
+            }
+        }
+
+        if (secao.querySelector("video, .historico-aviso")) return;
+
+        secao.append(url
+            ? criarPlayer(url, `Vídeo da manutenção: ${m.titulo}`)
+            : criarTexto("p", "Não foi possível carregar o vídeo.", "historico-aviso"));
+    }
+
+    // Links temporários duram 5 minutos: renova depois de 4
+    const cacheLinksFotos = new Map();
+
+    async function mostrarFotosCartao(m, card) {
+
+        const grade = card.querySelector(".manutencao-fotos-grade");
+
+        if (!grade) return;
+
+        // A chave inclui as fotos: editou e acrescentou, busca de novo
+        const chave = m.fotos.join("|");
+
+        const guardado = cacheLinksFotos.get(chave);
+
+        if (grade.childElementCount && guardado && Date.now() - guardado.quando < 240000) return;
+
+        let links = guardado && Date.now() - guardado.quando < 240000
+            ? guardado.links
+            : null;
+
+        if (!links) {
+
+            grade.replaceChildren(criarTexto("p", "Carregando fotos...", "historico-aviso"));
+
+            try {
+
+                links = await criarLinksFotosManutencao(m.fotos);
+
+                cacheLinksFotos.set(chave, { links, quando: Date.now() });
+
+                // Lista redesenhada enquanto buscava: o cartão novo cuida disso
+                if (!grade.isConnected) return;
+
+            } catch (error) {
+
+                console.error("Erro ao carregar fotos:", error);
+
+                grade.replaceChildren(
+                    criarTexto("p", "Não foi possível carregar as fotos.", "historico-aviso")
+                );
+
+                return;
+            }
+        }
+
+        grade.replaceChildren(...links.map((url, i) => {
+
+            const descricao = `Foto ${i + 1} de ${links.length}: ${m.titulo}`;
+
+            if (!url) {
+                return criarTexto("span", "Foto indisponível", "foto-indisponivel");
+            }
+
+            // Toque abre a foto inteira em outra aba
+            const link = document.createElement("a");
+            link.className = "manutencao-foto";
+            link.href = url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.setAttribute("aria-label", `Abrir ${descricao}`);
+
+            link.append(criarMiniatura(url, descricao));
+
+            return link;
+        }));
+    }
+
+    // Quem registrou: primeiro registro do histórico ("Chamado aberto")
+    async function mostrarQuemRegistrou(m, card) {
+
+        const campo = card.querySelector(".manutencao-autor");
+
+        if (!campo || campo.textContent) return;
+
+        const registros = await buscarHistorico(m);
+
+        const autor = registros?.[0]?.autor_nome;
+
+        if (autor && campo.isConnected) {
+            campo.textContent = `Registrado por: ${autor}`;
+            campo.hidden = false;
+        }
+    }
+
     function criarCartao(m) {
 
         const card = document.createElement("article");
 
         card.className = "manutencao-item";
+        card.dataset.manutencao = m.id;
+
+        // Cor da borda pelo status do próprio chamado
+        card.dataset.status = m.status;
 
         const equipamento = equipamentos.get(m.equipamento_id);
 
-        card.append(
-            criarTexto("h3", m.titulo),
-            criarTexto("p", `Local: ${m.local}`)
-        );
+        // Título que abre e fecha
+        const idCorpo = `detalhes-manutencao-${m.id}`;
+
+        const titulo = document.createElement("h3");
+        titulo.className = "manutencao-titulo";
+
+        const cabecalho = document.createElement("button");
+        cabecalho.type = "button";
+        cabecalho.className = "manutencao-cabecalho";
+        cabecalho.setAttribute("aria-expanded", "false");
+        cabecalho.setAttribute("aria-controls", idCorpo);
+
+        const seta = criarTexto("span", "", "acordeao-seta");
+        seta.setAttribute("aria-hidden", "true");
+
+        cabecalho.append(criarTexto("span", m.titulo, "manutencao-titulo-texto"), seta);
+        titulo.append(cabecalho);
+
+        cabecalho.addEventListener("click", () => alternarCartao(card, m));
+
+        // Detalhes (recolhidos: fora da navegação pelo teclado)
+        const corpo = document.createElement("div");
+        corpo.className = "manutencao-corpo";
+        corpo.id = idCorpo;
+        corpo.inert = true;
+
+        const recorte = document.createElement("div");
+        recorte.className = "manutencao-recorte";
+
+        const detalhes = document.createElement("div");
+        detalhes.className = "manutencao-detalhes";
+
+        recorte.append(detalhes);
+        corpo.append(recorte);
+        card.append(titulo, corpo);
+
+        detalhes.append(criarTexto("p", `Local: ${m.local}`));
 
         if (equipamento) {
-            card.append(
+            detalhes.append(
                 criarTexto("p", `Equipamento / área: ${equipamento.nome}`)
             );
         }
 
-        card.append(
+        detalhes.append(
 
             criarTexto(
                 "p",
@@ -816,7 +1846,16 @@ export async function iniciarManutencoes(vinculo) {
 
             criarTexto("p", m.descricao),
 
-            criarTexto("p", `Empresa: ${m.empresa || "Não informada"}`),
+            criarTexto("p", `Empresa: ${m.empresa || "Não informada"}`)
+        );
+
+        if (m.colaborador) {
+            detalhes.append(
+                criarTexto("p", `Colaborador responsável: ${m.colaborador}`, "manutencao-colaborador")
+            );
+        }
+
+        detalhes.append(
 
             criarTexto(
                 "p",
@@ -845,7 +1884,35 @@ export async function iniciarManutencoes(vinculo) {
             datas += ` · Última atualização: ${formatarData(m.atualizado_em)}`;
         }
 
-        card.append(criarTexto("small", datas));
+        const autor = criarTexto("p", "", "manutencao-autor");
+        autor.hidden = true;
+
+        detalhes.append(autor, criarTexto("small", datas));
+
+        // Fotos (carregadas só quando o cartão abre)
+        if (Array.isArray(m.fotos) && m.fotos.length) {
+
+            const fotos = document.createElement("section");
+            fotos.className = "manutencao-fotos";
+
+            fotos.append(
+                criarTexto("h4", `Fotos (${m.fotos.length})`),
+                Object.assign(document.createElement("div"), { className: "manutencao-fotos-grade" })
+            );
+
+            detalhes.append(fotos);
+        }
+
+        // Vídeo (link pedido só quando o cartão abre)
+        if (m.video) {
+
+            const video = document.createElement("section");
+            video.className = "manutencao-video";
+
+            video.append(criarTexto("h4", "Vídeo"));
+
+            detalhes.append(video);
+        }
 
         // Ações
 
@@ -942,7 +2009,7 @@ export async function iniciarManutencoes(vinculo) {
 
         historico.hidden = true;
 
-        card.append(acoes, historico);
+        detalhes.append(acoes, historico);
 
         botaoHistorico.addEventListener("click", () => {
 
@@ -973,48 +2040,77 @@ export async function iniciarManutencoes(vinculo) {
             botaoHistorico.click();
         }
 
+        // Continua aberta depois de salvar, filtrar ou mudar o status
+        if (manutencaoAberta === m.id) {
+            abrirCartao(card, true);
+            mostrarQuemRegistrou(m, card);
+            mostrarFotosCartao(m, card);
+            mostrarVideoCartao(m, card);
+        }
+
         return card;
     }
 
     // HISTÓRICO DO CHAMADO
 
+    // Registros do histórico (guardados em cache; uma consulta só
+    // mesmo se pedidos ao mesmo tempo). null = erro ao carregar.
+    const historicoPendente = new Map();
+
+    function buscarHistorico(m) {
+
+        if (cacheHistorico.has(m.id)) return Promise.resolve(cacheHistorico.get(m.id));
+
+        if (historicoPendente.has(m.id)) return historicoPendente.get(m.id);
+
+        const pedido = supabase
+            .from("chamado_atualizacoes")
+            .select(
+                "id, autor_nome, texto, status_anterior, status_novo, criado_em"
+            )
+            .eq("chamado_id", m.id)
+            .eq("condominio_id", condominioId)
+            .order("criado_em", { ascending: true })
+            .then(({ data, error }) => {
+
+                historicoPendente.delete(m.id);
+
+                if (error) {
+                    console.error("Erro ao carregar histórico:", error);
+                    return null;
+                }
+
+                cacheHistorico.set(m.id, data);
+
+                return data;
+            });
+
+        historicoPendente.set(m.id, pedido);
+
+        return pedido;
+    }
+
     async function carregarHistorico(m, container) {
 
-        let registros = cacheHistorico.get(m.id);
+        if (!cacheHistorico.has(m.id)) {
+            container.replaceChildren(
+                criarTexto("p", "Carregando histórico...", "historico-aviso")
+            );
+        }
+
+        const registros = await buscarHistorico(m);
 
         if (!registros) {
 
             container.replaceChildren(
-                criarTexto("p", "Carregando histórico...", "historico-aviso")
+                criarTexto(
+                    "p",
+                    "Não foi possível carregar o histórico.",
+                    "historico-aviso"
+                )
             );
 
-            const { data, error } = await supabase
-                .from("chamado_atualizacoes")
-                .select(
-                    "id, autor_nome, texto, status_anterior, status_novo, criado_em"
-                )
-                .eq("chamado_id", m.id)
-                .eq("condominio_id", condominioId)
-                .order("criado_em", { ascending: true });
-
-            if (error) {
-
-                console.error("Erro ao carregar histórico:", error);
-
-                container.replaceChildren(
-                    criarTexto(
-                        "p",
-                        "Não foi possível carregar o histórico.",
-                        "historico-aviso"
-                    )
-                );
-
-                return;
-            }
-
-            registros = data;
-
-            cacheHistorico.set(m.id, registros);
+            return;
         }
 
         renderizarHistorico(m, container, registros);
@@ -1217,6 +2313,21 @@ export async function iniciarManutencoes(vinculo) {
 
         elemento("descricao-manutencao").value = m.descricao;
 
+        preencherColaborador(m.colaborador);
+
+        // Fotos já salvas ficam; dá para acrescentar até o limite
+        fotosNovas.forEach(f => URL.revokeObjectURL(f.url));
+        fotosNovas = [];
+        fotosSalvas = Array.isArray(m.fotos) ? [...m.fotos] : [];
+        renderizarPreviaFotos();
+
+        // Vídeo já salvo fica (1 por manutenção)
+        fecharCamera();
+        if (videoNovo) URL.revokeObjectURL(videoNovo.url);
+        videoNovo = null;
+        videoSalvo = m.video || null;
+        renderizarPreviaVideo();
+
         mensagem.textContent = "";
 
         tituloCadastro.textContent = "Editar manutenção";
@@ -1331,6 +2442,16 @@ export async function iniciarManutencoes(vinculo) {
         renderizarManutencoes();
     }
 
+    // Fechou o histórico geral: ao reabrir, tudo volta recolhido
+    painelHistorico.addEventListener("toggle", () => {
+
+        if (painelHistorico.open) return;
+
+        manutencaoAberta = null;
+
+        recolherCartoes();
+    });
+
     elemento("pesquisa-manutencao")
         .addEventListener("input", filtrar);
 
@@ -1348,7 +2469,9 @@ export async function iniciarManutencoes(vinculo) {
 
     await Promise.all([
         carregarEquipamentos(),
-        carregarWhatsappAdministracao()
+        carregarWhatsappAdministracao(),
+        carregarEquipe(),
+        verificarRecursos12()
     ]);
 
     if (!modulo.isConnected) return;

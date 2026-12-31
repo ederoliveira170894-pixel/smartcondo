@@ -193,6 +193,26 @@
                         maxlength="150">
                 </div>
 
+                <div class="campo">
+                    <label for="colaborador-manutencao">
+                        Colaborador responsável
+                    </label>
+
+                    <!-- Nomes da equipe (script 12) + "Outro" para digitar -->
+                    <select id="colaborador-manutencao">
+                        <option value="">Não definido</option>
+                        <option value="__outro">Outro (digitar)</option>
+                    </select>
+
+                    <input
+                        type="text"
+                        id="colaborador-outro-manutencao"
+                        aria-label="Digite o nome do colaborador"
+                        placeholder="Ex.: técnico da empresa"
+                        maxlength="100"
+                        hidden>
+                </div>
+
                 <div class="campo campo-completo">
 
                     <label for="descricao-manutencao">
@@ -208,21 +228,88 @@
 
                 </div>
 
-                <div class="campo campo-completo">
+                <div class="campo campo-completo campo-fotos-manutencao">
 
-                    <label for="fotos-manutencao">
-                        Anexar fotos
+                    <span id="rotulo-fotos-manutencao" class="rotulo-campo">
+                        Anexar fotos e vídeo
+                    </span>
+
+                    <div class="fotos-manutencao-botoes"
+                        role="group"
+                        aria-labelledby="rotulo-fotos-manutencao">
+
+                        <!-- capture: abre direto a câmera traseira do celular -->
+                        <label class="btn-foto" id="btn-camera-manutencao">
+                            <span aria-hidden="true">📷</span> Tirar foto
+                            <input
+                                type="file"
+                                id="camera-manutencao"
+                                class="entrada-foto"
+                                accept="image/*"
+                                capture="environment"
+                                disabled>
+                        </label>
+
+                        <label class="btn-foto btn-foto-galeria" id="btn-galeria-manutencao">
+                            <span aria-hidden="true">🖼</span> Galeria
+                            <input
+                                type="file"
+                                id="fotos-manutencao"
+                                class="entrada-foto"
+                                accept="image/*"
+                                multiple
+                                disabled>
+                        </label>
+
+                    </div>
+
+                    <div id="previa-fotos-manutencao" class="fotos-previa" aria-live="polite"></div>
+
+                    <small id="aviso-fotos-manutencao">
+                        Até 6 fotos. A foto é reduzida no celular antes de enviar.
+                    </small>
+
+                    <!-- VÍDEO: 1 por manutenção, até 30 segundos -->
+
+                    <button type="button" id="btn-video-manutencao" class="btn-foto btn-video" disabled>
+                        <span aria-hidden="true">🎥</span> Gravar vídeo (até 30 s)
+                    </button>
+
+                    <!-- Celular sem gravação no navegador: usa a câmera do aparelho -->
+                    <label class="btn-foto btn-video" id="btn-video-arquivo-manutencao" hidden>
+                        <span aria-hidden="true">🎥</span> Gravar vídeo (até 30 s)
+                        <input
+                            type="file"
+                            id="video-arquivo-manutencao"
+                            class="entrada-foto"
+                            accept="video/*"
+                            capture="environment"
+                            disabled>
                     </label>
 
-                    <input
-                        type="file"
-                        id="fotos-manutencao"
-                        accept="image/*"
-                        multiple
-                        disabled>
+                    <div id="gravador-video-manutencao" class="gravador-video" hidden>
 
-                    <small>
-                        Disponível após integração do armazenamento.
+                        <video id="camera-video-manutencao" class="gravador-tela"
+                            muted playsinline autoplay
+                            aria-label="Câmera para gravar o vídeo"></video>
+
+                        <p id="tempo-video-manutencao" class="gravador-tempo" aria-live="polite">00:00 / 00:30</p>
+
+                        <div class="gravador-acoes">
+                            <button type="button" id="btn-gravar-video" class="btn-gravar">
+                                ● Iniciar gravação
+                            </button>
+                            <button type="button" id="btn-fechar-camera-video" class="btn-secundario">
+                                Fechar câmera
+                            </button>
+                        </div>
+
+                    </div>
+
+                    <div id="previa-video-manutencao" class="video-previa" hidden></div>
+
+                    <small id="aviso-video-manutencao">
+                        1 vídeo de até 30 segundos, gravado em qualidade reduzida.
                     </small>
 
                 </div>

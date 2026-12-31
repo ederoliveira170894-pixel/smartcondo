@@ -572,7 +572,7 @@ button:focus-visible {
 #lista-manutencoes {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
     margin-top: 18px;
     color: var(--cinza);
 }
@@ -581,35 +581,120 @@ button:focus-visible {
     border: 1px solid var(--borda);
     border-left: 4px solid var(--cinza);
     border-radius: 10px;
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    background: white;
     color: var(--texto);
     font-size: 14px;
     line-height: 1.5;
+    transition: box-shadow 0.2s;
 }
 
-.manutencao-item:has(.status-pendente) {
+/* Cor da borda pelo status do chamado (as mesmas cores de antes) */
+
+.manutencao-item[data-status="pendente"] {
     border-left-color: #f59e0b;
 }
 
-.manutencao-item:has(.status-andamento) {
+.manutencao-item[data-status="andamento"] {
     border-left-color: #2563eb;
 }
 
-.manutencao-item:has(.status-aguardando_peca),
-.manutencao-item:has(.status-aguardando_retorno) {
+.manutencao-item[data-status="aguardando_peca"],
+.manutencao-item[data-status="aguardando_retorno"] {
     border-left-color: #8b5cf6;
 }
 
-.manutencao-item:has(.status-concluida) {
+.manutencao-item[data-status="concluida"] {
     border-left-color: #10b981;
 }
 
-.manutencao-item h3 {
+.manutencao-item.aberta {
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+/* Título que abre e fecha (recolhido: só título e seta) */
+
+.manutencao-item h3.manutencao-titulo {
     font-size: 16px;
     color: var(--primaria);
+}
+
+.manutencao-cabecalho {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+
+.manutencao-cabecalho:hover {
+    background: var(--fundo);
+}
+
+.manutencao-cabecalho:focus-visible {
+    outline: 2px solid var(--destaque);
+    outline-offset: -2px;
+}
+
+.manutencao-titulo-texto {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.manutencao-item.aberta .acordeao-seta::before {
+    transform: translateY(2px) rotate(-135deg);
+}
+
+/* Detalhes: abrem com animação suave (altura automática) */
+
+.manutencao-corpo {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.25s ease;
+}
+
+.manutencao-item.aberta .manutencao-corpo {
+    grid-template-rows: 1fr;
+}
+
+.manutencao-recorte {
+    min-height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    transition: visibility 0s linear 0.25s;
+}
+
+.manutencao-item.aberta .manutencao-recorte {
+    visibility: visible;
+    transition-delay: 0s;
+}
+
+.manutencao-detalhes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 4px 16px 16px;
+}
+
+.manutencao-autor {
+    color: var(--cinza);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .manutencao-corpo,
+    .manutencao-recorte {
+        transition: none;
+    }
 }
 
 .manutencao-item p {
@@ -1173,4 +1258,303 @@ button:focus-visible {
     .acordeao-seta::before {
         transition: none;
     }
+}
+
+/* FOTOS DA MANUTENÇÃO (formulário e cartão) */
+
+.fotos-manutencao-botoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.campo label.btn-foto {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 1 1 140px;
+    min-height: 48px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    background: var(--primaria);
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, opacity 0.2s;
+}
+
+.campo label.btn-foto-galeria {
+    background: white;
+    color: var(--primaria);
+    border: 1px solid var(--borda);
+}
+
+.campo label.btn-foto:hover:not(.desativado) {
+    background: #24516c;
+}
+
+.campo label.btn-foto-galeria:hover:not(.desativado) {
+    background: var(--fundo);
+}
+
+.campo label.btn-foto:focus-within {
+    outline: 3px solid var(--destaque);
+    outline-offset: 2px;
+}
+
+.campo label.btn-foto.desativado {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Campo de arquivo escondido: o toque vai pelo botão (label) */
+.campo .entrada-foto {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    cursor: inherit;
+}
+
+.fotos-previa,
+.manutencao-fotos-grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 8px;
+}
+
+.fotos-previa:empty {
+    display: none;
+}
+
+.foto-previa {
+    position: relative;
+    margin: 0;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--fundo);
+    border: 1px solid var(--borda);
+}
+
+.foto-previa img,
+.manutencao-foto img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.foto-previa figcaption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 2px 6px;
+    font-size: 11px;
+    color: white;
+    background: rgba(16, 43, 67, 0.75);
+}
+
+.foto-remover {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(16, 43, 67, 0.85);
+    color: white;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.foto-remover:focus-visible {
+    outline: 3px solid var(--destaque);
+    outline-offset: 1px;
+}
+
+.manutencao-fotos {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.manutencao-fotos h4 {
+    font-size: 13px;
+    color: var(--primaria);
+}
+
+.manutencao-foto {
+    display: block;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--fundo);
+    border: 1px solid var(--borda);
+}
+
+.manutencao-foto:focus-visible {
+    outline: 3px solid var(--destaque);
+    outline-offset: 2px;
+}
+
+.foto-indisponivel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    background: var(--fundo);
+    color: var(--cinza);
+    font-size: 12px;
+    text-align: center;
+}
+
+.campo #colaborador-outro-manutencao {
+    margin-top: 2px;
+}
+
+/* VÍDEO DA MANUTENÇÃO */
+
+.campo .btn-video {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 6px;
+    padding: 10px 16px;
+    border: 1px solid #b91c1c;
+    border-radius: 8px;
+    background: white;
+    color: #b91c1c;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, opacity 0.2s;
+}
+
+.campo .btn-video:hover:not(:disabled):not(.desativado) {
+    background: #fef2f2;
+}
+
+.campo .btn-video:focus-visible,
+.campo label.btn-video:focus-within {
+    outline: 3px solid var(--destaque);
+    outline-offset: 2px;
+}
+
+.campo .btn-video:disabled,
+.campo .btn-video.desativado {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.campo .btn-video[hidden] {
+    display: none;
+}
+
+.gravador-video {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #0f172a;
+}
+
+.gravador-tela {
+    width: 100%;
+    max-height: 60vh;
+    border-radius: 8px;
+    background: black;
+    object-fit: contain;
+}
+
+.gravador-tempo {
+    color: white;
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.gravador-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.gravador-acoes > button {
+    flex: 1 1 140px;
+}
+
+.btn-gravar {
+    min-height: 48px;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 8px;
+    background: #dc2626;
+    color: white;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-gravar.gravando {
+    background: white;
+    color: #dc2626;
+    animation: piscar-gravacao 1.2s ease-in-out infinite;
+}
+
+.btn-gravar:focus-visible {
+    outline: 3px solid var(--destaque);
+    outline-offset: 2px;
+}
+
+@keyframes piscar-gravacao {
+    50% { opacity: 0.6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn-gravar.gravando {
+        animation: none;
+    }
+}
+
+.video-previa,
+.manutencao-video {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.video-previa[hidden] {
+    display: none;
+}
+
+.video-previa video,
+.manutencao-video video {
+    width: 100%;
+    max-height: 50vh;
+    border-radius: 8px;
+    background: black;
+}
+
+.manutencao-video h4 {
+    font-size: 13px;
+    color: var(--primaria);
 }
