@@ -364,14 +364,43 @@
     font-weight: 400;
 }
 
-.material-unidade {
-    color: var(--texto);
-    font-size: 13px;
-    text-align: right;
+/* Cadastro */
+
+/* Não ocupa espaço quando o formulário está fechado */
+.limpeza-grupo {
+    display: contents;
 }
 
-.material-unidade.indefinida {
+#mensagem-material {
+    margin: 0 0 16px;
+}
+
+.material-linha.desativado {
+    background: var(--fundo);
+}
+
+.material-linha.desativado .material-nome {
     color: var(--cinza);
+}
+
+.material-nome .material-situacao {
+    color: #991b1b;
+    font-weight: 700;
+}
+
+.material-acoes {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+}
+
+.material-acao {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.material-nome .material-unidade.indefinida {
     font-style: italic;
 }
 
@@ -512,6 +541,23 @@
     .submenu .menu-item {
         min-height: 46px;
         white-space: normal;
+    }
+
+    #lista-cadastro-materiais .material-linha {
+        flex-wrap: wrap;
+        padding: 10px 12px;
+    }
+
+    #lista-cadastro-materiais .material-nome {
+        flex-basis: 100%;
+    }
+
+    .material-acoes {
+        width: 100%;
+    }
+
+    .material-acao {
+        flex: 1;
     }
 
     .faixa-limpezas {

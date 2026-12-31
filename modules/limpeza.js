@@ -1,22 +1,28 @@
 
 import {
-    TELAS_LIMPEZA,
-    CATEGORIAS_MATERIAIS
-} from "./limpeza-estrutura.js?v=20261231g";
+    TELAS_LIMPEZA
+} from "./limpeza-estrutura.js?v=20261231h";
 
 import {
     criar,
     preencherPeriodo,
     montarRegistro,
     montarHistorico
-} from "./limpeza-registros.js?v=20261231g";
+} from "./limpeza-registros.js?v=20261231h";
+
+import {
+    carregarMateriais,
+    agruparMateriais,
+    montarMateriais
+} from "./limpeza-materiais.js?v=20261231h";
 
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // MÓDULO DE LIMPEZA
 //
 // Registro e histórico de limpeza: limpeza-registros.js.
-// Materiais, solicitações e equipamentos: por enquanto só a
-// estrutura visual (nada é gravado nessas telas).
+// Cadastro de materiais: limpeza-materiais.js.
+// Solicitações e equipamentos: por enquanto só a estrutura visual
+// (nada é gravado nessas telas).
 
 const QUANTIDADE_MAXIMA = 999;
 
@@ -93,7 +99,11 @@ export async function iniciarLimpeza(vinculo, tela) {
 
     // SOLICITAR MATERIAIS
 
-    function montarSolicitacao() {
+    async function montarSolicitacao() {
+
+        const { materiais } = await carregarMateriais(vinculo.condominio_id);
+
+        if (!modulo.isConnected) return;
 
         const lista = elemento("lista-solicitar-materiais");
         const contador = elemento("contador-materiais");
@@ -197,7 +207,7 @@ export async function iniciarLimpeza(vinculo, tela) {
 
         const linhas = [];
 
-        CATEGORIAS_MATERIAIS.forEach(categoria => {
+        agruparMateriais(materiais.filter(m => m.ativo)).forEach(categoria => {
 
             const doGrupo = categoria.materiais.map(criarLinha);
 
@@ -229,36 +239,12 @@ export async function iniciarLimpeza(vinculo, tela) {
         );
     }
 
-    // CADASTRO DE MATERIAIS
-
-    function montarMateriais() {
-
-        CATEGORIAS_MATERIAIS.forEach(categoria => {
-
-            const linhas = categoria.materiais.map(m => {
-
-                const linha = criar("div", "", "material-linha");
-
-                linha.append(
-                    criar("span", m.nome, "material-nome"),
-                    criar("span", m.unidade || "Unidade não definida",
-                        m.unidade ? "material-unidade" : "material-unidade indefinida")
-                );
-
-                return linha;
-            });
-
-            elemento("lista-cadastro-materiais")
-                .append(criarCategoria(categoria, linhas).secao);
-        });
-    }
-
     const montar = {
         "registrar": () => montarRegistro(modulo, vinculo),
         "historico": () => montarHistorico(modulo, vinculo),
         "solicitar": montarSolicitacao,
         "solicitacoes": montarSolicitacoes,
-        "materiais": montarMateriais
+        "materiais": () => montarMateriais(modulo, vinculo, criarCategoria)
     };
 
     await montar[tela]?.();

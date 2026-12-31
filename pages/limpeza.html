@@ -15,7 +15,7 @@
 
     <!-- Telas que ainda não gravam no Supabase -->
     <p class="limpeza-aviso" role="note"
-        data-tela="solicitar solicitacoes materiais equipamentos" hidden>
+        data-tela="solicitar solicitacoes equipamentos" hidden>
         Módulo em implantação: por enquanto nada é salvo nesta tela.
     </p>
 
@@ -275,14 +275,62 @@
 
     <!-- CADASTRO DE MATERIAIS -->
 
+    <div class="limpeza-grupo" data-tela="materiais" hidden>
+
+        <section id="cadastro-material" class="card" hidden>
+
+            <h2 id="titulo-cadastro-material">Novo material</h2>
+
+            <form id="form-material" novalidate>
+
+                <div class="form-grid">
+
+                    <div class="campo">
+                        <label for="material-nome">Nome</label>
+                        <input type="text" id="material-nome" maxlength="100"
+                            autocomplete="off">
+                    </div>
+
+                    <div class="campo">
+                        <label for="material-categoria">Categoria</label>
+                        <select id="material-categoria"></select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="material-unidade">Unidade (opcional)</label>
+                        <input type="text" id="material-unidade" maxlength="40"
+                            autocomplete="off" placeholder="Ex.: unidade, pacote, galão">
+                    </div>
+
+                </div>
+
+                <p id="erro-material" class="limpeza-mensagem" role="alert"></p>
+
+                <div class="form-acoes">
+                    <button type="button" id="btn-cancelar-material" class="btn-secundario">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-salvar-material" class="btn-primario">
+                        Salvar material
+                    </button>
+                </div>
+
+            </form>
+
+        </section>
+
+    </div>
+
     <section class="card" data-tela="materiais" hidden>
 
         <div class="materiais-topo">
             <h2>Materiais cadastrados</h2>
-            <button type="button" id="btn-novo-material" class="btn-primario" disabled>
+            <button type="button" id="btn-novo-material" class="btn-primario" hidden>
                 + Novo material
             </button>
         </div>
+
+        <p id="mensagem-material" class="limpeza-mensagem" role="status"></p>
 
         <div id="lista-cadastro-materiais" class="seletor-equipamento"></div>
 
