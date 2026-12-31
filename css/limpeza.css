@@ -490,6 +490,67 @@
     border: none;
 }
 
+.btn-whatsapp-limpeza:disabled {
+    opacity: 0.55;
+}
+
+.supervisora-topo {
+    margin-bottom: 0;
+}
+
+.supervisora-topo > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.supervisora-topo p {
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+    color: var(--cinza);
+    font-size: 14px;
+}
+
+#form-supervisora {
+    margin-top: 16px;
+}
+
+.solicitacao-salva {
+    border-left: 4px solid #10b981;
+}
+
+.solicitacao-salva p:not(.limpeza-mensagem) {
+    margin-bottom: 14px;
+}
+
+.previa-solicitacao {
+    width: min(460px, calc(100vw - 32px));
+    max-height: 85vh;
+    margin: auto;
+    padding: 20px;
+    border: none;
+    border-radius: 14px;
+    color: var(--texto);
+}
+
+.previa-solicitacao::backdrop {
+    background: rgba(16, 43, 67, 0.6);
+}
+
+.previa-texto {
+    margin: 14px 0;
+    padding: 14px;
+    border-radius: 10px;
+    background: #dcfce7;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.previa-solicitacao .btn-primario {
+    width: 100%;
+}
+
 /* SITUAÇÃO DOS EQUIPAMENTOS */
 
 .limpeza-legenda {
