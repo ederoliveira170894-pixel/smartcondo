@@ -89,14 +89,44 @@
                         hidden>
                 </div>
 
-                <div class="campo">
-                    <label for="equipamento-manutencao">
-                        Equipamento / Hall
-                    </label>
+                <div class="campo campo-equipamento">
 
-                    <select id="equipamento-manutencao">
-                        <option value="">Nenhum / não se aplica</option>
-                    </select>
+                    <span id="rotulo-equipamento" class="rotulo-campo">
+                        Equipamento / Área do condomínio
+                    </span>
+
+                    <!-- Valor gravado (id do equipamento); vazio = nenhum -->
+                    <input type="hidden" id="equipamento-manutencao" value="">
+
+                    <div class="seletor-equipamento"
+                        role="group"
+                        aria-labelledby="rotulo-equipamento">
+
+                        <!-- Seleção atual -->
+                        <div class="equipamento-escolhido" aria-live="polite">
+
+                            <span class="equipamento-escolhido-icone" id="equipamento-escolhido-icone"
+                                aria-hidden="true">—</span>
+
+                            <span id="equipamento-escolhido-nome"
+                                class="equipamento-escolhido-nome sem-equipamento">
+                                Nenhum / não se aplica
+                            </span>
+
+                            <button type="button" id="btn-limpar-equipamento"
+                                class="btn-limpar-equipamento" hidden>
+                                Limpar
+                            </button>
+
+                        </div>
+
+                        <!-- Categorias (montadas a partir do cadastro) -->
+                        <div id="acordeao-equipamentos" class="acordeao-equipamentos">
+                            <p class="acordeao-vazio">Carregando equipamentos...</p>
+                        </div>
+
+                    </div>
+
                 </div>
 
                 <div class="campo">
@@ -255,9 +285,9 @@
 
         </select>
 
-        <select id="filtro-equipamento" aria-label="Filtrar por equipamento ou hall">
+        <select id="filtro-equipamento" aria-label="Filtrar por equipamento ou área do condomínio">
 
-            <option value="">Todos os equipamentos / halls</option>
+            <option value="">Todos os equipamentos / áreas</option>
 
         </select>
 

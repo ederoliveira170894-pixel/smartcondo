@@ -169,53 +169,242 @@ export async function iniciarManutencoes(vinculo) {
     // Quem não pode editar não escolhe o status
     elemento("status-manutencao").disabled = !podeEditar;
 
-    // EQUIPAMENTOS
+    // EQUIPAMENTO / ÁREA DO CONDOMÍNIO
+    // Lista da tabela "equipamentos", em categorias que abrem e
+    // fecham (uma de cada vez). O valor gravado continua sendo o
+    // equipamento_id: registros antigos não mudam.
+    // Grupo e ordem vêm do script 11; sem ele, os elevadores ficam
+    // em "Elevadores" e o restante em "Outros equipamentos".
+
+    const GRUPOS_EQUIPAMENTO = [
+        // ⇅ em vez do emoji de elevador (não aparece em aparelhos antigos)
+        { id: "elevadores", nome: "Elevadores", icone: "⇅" },
+        { id: "garagens", nome: "Garagens", icone: "🚗" },
+        { id: "areas_tecnicas", nome: "Áreas técnicas", icone: "🔧" },
+        { id: "portaria_externa", nome: "Portaria e áreas externas", icone: "🏢" },
+        { id: "outros", nome: "Outros equipamentos", icone: "⚙" }
+    ];
+
+    const acordeao = elemento("acordeao-equipamentos");
+    const nomeEscolhido = elemento("equipamento-escolhido-nome");
+    const iconeEscolhido = elemento("equipamento-escolhido-icone");
+    const botaoLimparEquipamento = elemento("btn-limpar-equipamento");
+
+    const grupoDe = e =>
+        GRUPOS_EQUIPAMENTO.some(g => g.id === e.grupo)
+            ? e.grupo
+            : e.categoria === "elevadores" ? "elevadores" : "outros";
+
+    const infoGrupo = id => GRUPOS_EQUIPAMENTO.find(g => g.id === id);
+
+    const ordenarEquipamentos = lista =>
+        [...lista].sort((a, b) =>
+            (a.ordem ?? 100) - (b.ordem ?? 100) ||
+            a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
 
     async function carregarEquipamentos() {
 
-        const { data, error } = await supabase
+        const consultar = colunas => supabase
             .from("equipamentos")
-            .select("id, nome, categoria, ativo")
+            .select(colunas)
             .eq("condominio_id", condominioId)
             .order("nome");
+
+        let { data, error } = await consultar("id, nome, categoria, ativo, grupo, ordem");
+
+        // Script 11 ainda não rodado (sem grupo / ordem): lista simples
+        if (error?.code === "42703" || error?.code === "PGRST204") {
+            ({ data, error } = await consultar("id, nome, categoria, ativo"));
+        }
 
         if (error) {
 
             console.error("Erro ao carregar equipamentos:", error);
 
+            montarAcordeao([]);
+
             return;
         }
 
-        equipamentos = new Map(data.map(e => [e.id, e]));
+        const ordenados = ordenarEquipamentos(data || []);
 
-        data.forEach(e => {
+        equipamentos = new Map(ordenados.map(e => [e.id, e]));
 
-            // No formulário, apenas equipamentos ativos
-            if (e.ativo) {
-                campoEquipamento.append(new Option(e.nome, e.id));
-            }
+        // No formulário, apenas os ativos
+        montarAcordeao(ordenados.filter(e => e.ativo));
 
-            // No filtro, todos (para achar registros antigos)
-            filtroEquipamento.append(new Option(e.nome, e.id));
+        // No filtro, todos (para achar registros antigos), por categoria
+        GRUPOS_EQUIPAMENTO.forEach(g => {
+
+            const doGrupo = ordenados.filter(e => grupoDe(e) === g.id);
+
+            if (!doGrupo.length) return;
+
+            const grupo = document.createElement("optgroup");
+            grupo.label = g.nome;
+
+            doGrupo.forEach(e => grupo.append(new Option(e.nome, e.id)));
+
+            filtroEquipamento.append(grupo);
         });
     }
 
-    // Ao escolher o equipamento, sugere a categoria
-    campoEquipamento.addEventListener("change", () => {
+    function criarOpcaoEquipamento(id, nome, classe) {
 
-        const equipamento = equipamentos.get(campoEquipamento.value);
+        const opcao = document.createElement("label");
+        opcao.className = classe ? `acordeao-opcao ${classe}` : "acordeao-opcao";
 
-        if (equipamento && !campoCategoria.value) {
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "equipamento-opcao";
+        radio.value = id;
+
+        radio.addEventListener("change", () => {
+            if (radio.checked) selecionarEquipamento(id, { sugerirCategoria: true });
+        });
+
+        opcao.append(radio, criarTexto("span", nome));
+
+        return opcao;
+    }
+
+    function montarAcordeao(ativos) {
+
+        acordeao.replaceChildren(
+            criarOpcaoEquipamento("", "Nenhum / não se aplica", "opcao-nenhum")
+        );
+
+        GRUPOS_EQUIPAMENTO.forEach(g => {
+
+            const itens = ativos.filter(e => grupoDe(e) === g.id);
+
+            if (!itens.length) return;
+
+            const secao = document.createElement("section");
+            secao.className = "acordeao-grupo";
+            secao.dataset.grupo = g.id;
+
+            const idPainel = `grupo-equipamento-${g.id}`;
+
+            const cabecalho = document.createElement("button");
+            cabecalho.type = "button";
+            cabecalho.className = "acordeao-cabecalho";
+            cabecalho.setAttribute("aria-expanded", "false");
+            cabecalho.setAttribute("aria-controls", idPainel);
+
+            const icone = criarTexto("span", g.icone, "acordeao-icone");
+            icone.setAttribute("aria-hidden", "true");
+
+            const seta = criarTexto("span", "", "acordeao-seta");
+            seta.setAttribute("aria-hidden", "true");
+
+            cabecalho.append(
+                icone,
+                criarTexto("span", g.nome, "acordeao-titulo"),
+                criarTexto("span", String(itens.length), "acordeao-contagem"),
+                seta
+            );
+
+            // Painel recolhido: fora da navegação pelo teclado (inert)
+            const painel = document.createElement("div");
+            painel.className = "acordeao-painel";
+            painel.id = idPainel;
+            painel.inert = true;
+
+            const opcoes = document.createElement("div");
+            opcoes.className = "acordeao-opcoes";
+            opcoes.setAttribute("role", "radiogroup");
+            opcoes.setAttribute("aria-label", g.nome);
+
+            itens.forEach(e => opcoes.append(criarOpcaoEquipamento(e.id, e.nome)));
+
+            painel.append(opcoes);
+            secao.append(cabecalho, painel);
+
+            cabecalho.addEventListener("click", () => alternarGrupo(secao));
+
+            acordeao.append(secao);
+        });
+
+        if (!acordeao.querySelector(".acordeao-grupo")) {
+            acordeao.append(criarTexto("p",
+                "Nenhum equipamento ou área cadastrado.", "acordeao-vazio"));
+        }
+
+        marcarSelecao();
+    }
+
+    function abrirGrupo(secao, abrir) {
+
+        secao.classList.toggle("aberto", abrir);
+        secao.querySelector(".acordeao-cabecalho").setAttribute("aria-expanded", String(abrir));
+        secao.querySelector(".acordeao-painel").inert = !abrir;
+    }
+
+    // Só uma categoria aberta por vez; clicar de novo recolhe
+    function alternarGrupo(secao) {
+
+        const abrir = !secao.classList.contains("aberto");
+
+        recolherGrupos();
+
+        abrirGrupo(secao, abrir);
+    }
+
+    function recolherGrupos() {
+
+        acordeao.querySelectorAll(".acordeao-grupo.aberto")
+            .forEach(secao => abrirGrupo(secao, false));
+    }
+
+    function marcarSelecao() {
+
+        acordeao.querySelectorAll('input[name="equipamento-opcao"]').forEach(radio => {
+            radio.checked = radio.value === campoEquipamento.value;
+            radio.closest(".acordeao-opcao").classList.toggle("selecionada", radio.checked);
+        });
+
+        // Destaca a categoria do item escolhido
+        acordeao.querySelectorAll(".acordeao-grupo").forEach(secao => {
+            secao.classList.toggle("tem-selecao", Boolean(secao.querySelector("input:checked")));
+        });
+    }
+
+    // Escolhe (ou limpa, com id vazio) o equipamento / área
+    function selecionarEquipamento(id, { sugerirCategoria = false } = {}) {
+
+        campoEquipamento.value = id || "";
+
+        const equipamento = id ? equipamentos.get(id) : null;
+
+        let nome = "Nenhum / não se aplica";
+        let icone = "—";
+
+        if (id) {
+
+            // Desativado depois do registro: mostra para não perder o vínculo
+            nome = equipamento
+                ? (equipamento.ativo ? equipamento.nome : `${equipamento.nome} (inativo)`)
+                : "Equipamento (inativo)";
+
+            icone = equipamento ? infoGrupo(grupoDe(equipamento)).icone : "⚙";
+        }
+
+        nomeEscolhido.textContent = nome;
+        nomeEscolhido.classList.toggle("sem-equipamento", !id);
+        iconeEscolhido.textContent = icone;
+        botaoLimparEquipamento.hidden = !id;
+
+        marcarSelecao();
+        recolherGrupos();
+
+        // Sugere a categoria da manutenção (se ainda não escolhida)
+        if (sugerirCategoria && equipamento && !campoCategoria.value) {
             campoCategoria.value = equipamento.categoria;
         }
-    });
-
-    function removerOpcoesTemporarias() {
-
-        campoEquipamento
-            .querySelectorAll("option[data-temporaria]")
-            .forEach(opcao => opcao.remove());
     }
+
+    botaoLimparEquipamento.addEventListener("click", () => selecionarEquipamento(""));
 
     // ABRIR FORMULÁRIO
 
@@ -251,7 +440,8 @@ export async function iniciarManutencoes(vinculo) {
 
         mostrarLocalOutro(false);
 
-        removerOpcoesTemporarias();
+        // O reset não limpa o campo oculto: volta para "Nenhum"
+        selecionarEquipamento("");
 
         manutencaoEmEdicao = null;
 
@@ -571,7 +761,7 @@ export async function iniciarManutencoes(vinculo) {
             `Local: ${m.local}`
         ];
 
-        if (equipamento) linhas.push(`Equipamento: ${equipamento.nome}`);
+        if (equipamento) linhas.push(`Equipamento / área: ${equipamento.nome}`);
 
         linhas.push(
             `Status: ${statusNomes[m.status] || m.status}`,
@@ -613,7 +803,7 @@ export async function iniciarManutencoes(vinculo) {
 
         if (equipamento) {
             card.append(
-                criarTexto("p", `Equipamento: ${equipamento.nome}`)
+                criarTexto("p", `Equipamento / área: ${equipamento.nome}`)
             );
         }
 
@@ -1008,31 +1198,14 @@ export async function iniciarManutencoes(vinculo) {
 
         if (!podeEditar || salvando || m.status === "concluida") return;
 
-        removerOpcoesTemporarias();
-
         manutencaoEmEdicao = m.id;
 
         elemento("titulo-manutencao").value = m.titulo;
 
         preencherLocal(m.local);
 
-        // Equipamento desativado: mostra para não perder o vínculo
-
-        if (m.equipamento_id &&
-            ![...campoEquipamento.options]
-                .some(o => o.value === m.equipamento_id)) {
-
-            const nome =
-                equipamentos.get(m.equipamento_id)?.nome || "Equipamento";
-
-            const opcao = new Option(`${nome} (inativo)`, m.equipamento_id);
-
-            opcao.dataset.temporaria = "true";
-
-            campoEquipamento.append(opcao);
-        }
-
-        campoEquipamento.value = m.equipamento_id || "";
+        // Recupera o equipamento / área registrado (mesmo se desativado)
+        selecionarEquipamento(m.equipamento_id || "");
 
         campoCategoria.value = m.categoria;
 

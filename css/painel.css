@@ -935,3 +935,242 @@ button:focus-visible {
         grid-template-columns: 1fr;
     }
 }
+
+/* ===================================
+   MANUTENÇÕES: EQUIPAMENTO / ÁREA DO CONDOMÍNIO
+   (categorias que abrem e fecham, uma por vez)
+=================================== */
+
+.rotulo-campo {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.seletor-equipamento {
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    background: white;
+    overflow: hidden;
+}
+
+/* Seleção atual */
+
+.equipamento-escolhido {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--fundo);
+    border-bottom: 1px solid var(--borda);
+}
+
+.equipamento-escolhido-icone {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: white;
+    color: var(--cinza);
+    font-size: 16px;
+}
+
+.equipamento-escolhido-nome {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    color: var(--primaria);
+    overflow-wrap: anywhere;
+}
+
+.equipamento-escolhido-nome.sem-equipamento {
+    font-weight: 500;
+    color: var(--cinza);
+}
+
+.btn-limpar-equipamento {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    background: white;
+    color: var(--texto);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-limpar-equipamento:hover {
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+/* Opções (rádios estilizados como linhas) */
+
+.seletor-equipamento .acordeao-opcao input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--primaria);
+}
+
+.acordeao-opcao {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px; /* área de toque confortável no celular */
+    padding: 8px 12px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.acordeao-opcao:hover {
+    background: var(--fundo);
+}
+
+.acordeao-opcao.selecionada {
+    background: #ecfdf5;
+    font-weight: 700;
+    color: var(--primaria);
+}
+
+.acordeao-opcao:has(input:focus-visible) {
+    outline: 2px solid var(--destaque);
+    outline-offset: -2px;
+}
+
+.opcao-nenhum {
+    color: var(--cinza);
+    border-bottom: 1px solid var(--borda);
+}
+
+/* Categoria */
+
+.acordeao-grupo + .acordeao-grupo {
+    border-top: 1px solid var(--borda);
+}
+
+.acordeao-cabecalho {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 46px;
+    padding: 8px 12px;
+    border: 0;
+    background: white;
+    color: var(--texto);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.acordeao-cabecalho:hover {
+    background: var(--fundo);
+}
+
+.acordeao-cabecalho:focus-visible {
+    outline: 2px solid var(--destaque);
+    outline-offset: -2px;
+}
+
+.acordeao-icone {
+    width: 24px;
+    text-align: center;
+    font-size: 17px;
+}
+
+.acordeao-titulo {
+    flex: 1;
+}
+
+.acordeao-contagem {
+    min-width: 24px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--fundo);
+    color: var(--cinza);
+    font-size: 12px;
+    text-align: center;
+}
+
+.acordeao-grupo.tem-selecao .acordeao-contagem {
+    background: var(--destaque);
+    color: var(--primaria);
+}
+
+.acordeao-seta {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--fundo);
+}
+
+.acordeao-seta::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid var(--texto);
+    border-bottom: 2px solid var(--texto);
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform 0.2s;
+}
+
+.acordeao-grupo.aberto .acordeao-seta::before {
+    transform: translateY(2px) rotate(-135deg);
+}
+
+/* Abre e fecha com animação suave (altura automática) */
+
+.acordeao-painel {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.22s ease;
+}
+
+.acordeao-grupo.aberto .acordeao-painel {
+    grid-template-rows: 1fr;
+}
+
+.acordeao-opcoes {
+    min-height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    /* some só depois que a animação de fechar termina */
+    transition: visibility 0s linear 0.22s;
+}
+
+.acordeao-grupo.aberto .acordeao-opcoes {
+    border-top: 1px dashed var(--borda);
+    visibility: visible;
+    transition-delay: 0s;
+}
+
+/* Recuo das opções dentro da categoria */
+.acordeao-opcoes .acordeao-opcao {
+    padding-left: 46px;
+}
+
+.acordeao-vazio {
+    padding: 10px 12px;
+    color: var(--cinza);
+    font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .acordeao-painel,
+    .acordeao-seta::before {
+        transition: none;
+    }
+}
