@@ -16,7 +16,7 @@ import {
 
 import {
     iniciarLocacoes
-} from "../modules/locacoes.js";
+} from "../modules/locacoes.js?v=20261231m";
 
 import {
     iniciarLimpeza
@@ -478,7 +478,7 @@ async function abrirLocacoes() {
 
     try {
 
-        const resposta = await fetch("./locacoes.html");
+        const resposta = await fetch("./locacoes.html?v=20261231m");
 
         if (!resposta.ok) {
             throw new Error(`Erro HTTP: ${resposta.status}`);

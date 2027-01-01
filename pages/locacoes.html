@@ -10,9 +10,17 @@
             <p>Espaço Gourmet e Churrasqueira: reserva, entrega e devolução</p>
         </div>
 
-        <button type="button" id="btn-nova-locacao" class="btn-primario" hidden>
-            + Nova locação
-        </button>
+        <div class="locacoes-acoes-topo">
+
+            <button type="button" id="btn-regras-cancelamento" class="btn-secundario" hidden>
+                Regras de cancelamento
+            </button>
+
+            <button type="button" id="btn-nova-locacao" class="btn-primario" hidden>
+                + Nova locação
+            </button>
+
+        </div>
 
     </header>
 
@@ -23,7 +31,7 @@
         <article class="indicador amarelo">
             <p>Aguardando entrega</p>
             <h2 id="ind-aguardando-entrega">—</h2>
-            <small>Reservas sem entrega da chave</small>
+            <small id="ind-aguardando-entrega-detalhe">Reservas sem entrega da chave</small>
         </article>
 
         <article class="indicador azul">
@@ -39,7 +47,7 @@
         </article>
 
         <article class="indicador verde">
-            <p>Finalizadas</p>
+            <p>Concluídas</p>
             <h2 id="ind-finalizadas">—</h2>
             <small id="ind-finalizadas-detalhe">Sem e com irregularidades</small>
         </article>
@@ -293,6 +301,192 @@
                 </button>
                 <button type="submit" id="btn-salvar-vistoria-locacao" class="btn-primario">
                     Confirmar entrega
+                </button>
+            </footer>
+
+        </form>
+
+    </dialog>
+
+    <!-- SOLICITAR CANCELAMENTO (janela) -->
+
+    <dialog id="dialogo-cancelamento"
+        class="dialogo-vistoria"
+        aria-labelledby="titulo-cancelamento">
+
+        <form id="form-cancelamento" novalidate>
+
+            <header class="dialogo-cabecalho">
+
+                <div>
+                    <h2 id="titulo-cancelamento">Solicitar cancelamento</h2>
+                    <p id="resumo-cancelamento"></p>
+                </div>
+
+                <button type="button" id="btn-fechar-cancelamento"
+                    class="btn-fechar" aria-label="Fechar">✕</button>
+
+            </header>
+
+            <div class="dialogo-corpo">
+
+                <p class="vistoria-aviso-ambiente">
+                    A reserva continua ativa até a autorização. Enquanto
+                    isso, a chave não pode ser entregue.
+                </p>
+
+                <div class="campo">
+                    <label for="cancelamento-motivo">Motivo do cancelamento</label>
+                    <select id="cancelamento-motivo">
+                        <option value="">Escolha o motivo</option>
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="cancelamento-obs" id="rotulo-cancelamento-obs">
+                        Observações complementares (opcional)
+                    </label>
+                    <textarea id="cancelamento-obs" rows="3" maxlength="1000"></textarea>
+                </div>
+
+                <p id="cancelamento-taxa" class="locacao-valor" aria-live="polite"></p>
+
+                <p id="aviso-sem-numero-versatil" class="locacao-aviso" hidden>
+                    Número da Versátil Sistemas ainda não cadastrado: a
+                    solicitação será salva, mas o WhatsApp não abrirá.
+                </p>
+
+                <p id="mensagem-cancelamento" class="mensagem-erro" role="alert"></p>
+
+            </div>
+
+            <footer class="dialogo-rodape">
+                <button type="button" id="btn-voltar-cancelamento" class="btn-secundario">
+                    Voltar
+                </button>
+                <button type="submit" id="btn-enviar-cancelamento" class="btn-whatsapp">
+                    Solicitar autorização via WhatsApp
+                </button>
+            </footer>
+
+        </form>
+
+    </dialog>
+
+    <!-- APROVAR, RECUSAR OU RETIRAR (janela) -->
+
+    <dialog id="dialogo-decisao"
+        class="dialogo-vistoria"
+        aria-labelledby="titulo-decisao">
+
+        <form id="form-decisao" novalidate>
+
+            <header class="dialogo-cabecalho">
+
+                <div>
+                    <h2 id="titulo-decisao">Cancelamento</h2>
+                    <p id="resumo-decisao"></p>
+                </div>
+
+                <button type="button" id="btn-fechar-decisao"
+                    class="btn-fechar" aria-label="Fechar">✕</button>
+
+            </header>
+
+            <div class="dialogo-corpo">
+
+                <div id="pedido-decisao"></div>
+
+                <p id="ajuda-decisao" class="vistoria-aviso-ambiente"></p>
+
+                <div class="campo">
+                    <label for="decisao-motivo" id="rotulo-decisao">Motivo</label>
+                    <textarea id="decisao-motivo" rows="3" maxlength="500"></textarea>
+                </div>
+
+                <p id="mensagem-decisao" class="mensagem-erro" role="alert"></p>
+
+            </div>
+
+            <footer class="dialogo-rodape">
+                <button type="button" id="btn-voltar-decisao" class="btn-secundario">
+                    Voltar
+                </button>
+                <button type="submit" id="btn-confirmar-decisao" class="btn-primario">
+                    Confirmar
+                </button>
+            </footer>
+
+        </form>
+
+    </dialog>
+
+    <!-- REGRAS DE CANCELAMENTO (somente o usuário autorizado) -->
+
+    <dialog id="dialogo-regras-cancelamento"
+        class="dialogo-vistoria"
+        aria-labelledby="titulo-regras-cancelamento">
+
+        <form id="form-regras-cancelamento" novalidate>
+
+            <header class="dialogo-cabecalho">
+
+                <div>
+                    <h2 id="titulo-regras-cancelamento">Regras de cancelamento</h2>
+                    <p id="regras-situacao"></p>
+                </div>
+
+                <button type="button" id="btn-fechar-regras-cancelamento"
+                    class="btn-fechar" aria-label="Fechar">✕</button>
+
+            </header>
+
+            <div class="dialogo-corpo">
+
+                <div class="campo">
+                    <label for="regras-numero">WhatsApp da Versátil Sistemas</label>
+                    <input type="tel" id="regras-numero" maxlength="20"
+                        inputmode="tel" autocomplete="off" placeholder="(00) 00000-0000">
+                </div>
+
+                <div class="campos-lado">
+
+                    <div class="campo">
+                        <label for="regras-taxa">Taxa (% do valor)</label>
+                        <input type="number" id="regras-taxa" min="0" max="100" step="0.01">
+                    </div>
+
+                    <div class="campo">
+                        <label for="regras-horas">Cobrar com menos de (horas)</label>
+                        <input type="number" id="regras-horas" min="0" max="720" step="1">
+                    </div>
+
+                </div>
+
+                <fieldset class="campo escolha-espaco" id="regras-isentos">
+                    <legend>Motivos sem cobrança de taxa</legend>
+                </fieldset>
+
+                <label class="check-linha">
+                    <input type="checkbox" id="regras-validado">
+                    Regras confirmadas pela administradora
+                </label>
+
+                <p class="ocorrencias-ajuda">
+                    Valem para as próximas solicitações. Esta tela não
+                    altera o texto do termo de responsabilidade.
+                </p>
+
+                <p id="mensagem-regras-cancelamento" class="mensagem-erro" role="alert"></p>
+
+            </div>
+
+            <footer class="dialogo-rodape">
+                <button type="button" id="btn-voltar-regras-cancelamento" class="btn-secundario">
+                    Voltar
+                </button>
+                <button type="submit" id="btn-salvar-regras-cancelamento" class="btn-primario">
+                    Salvar
                 </button>
             </footer>
 

@@ -8,7 +8,6 @@ import {
 
 import {
     VALORES,
-    TAXA_CANCELAMENTO,
     LIMITE_ANUAL,
     formatarReais,
     regraDoDia,
@@ -27,6 +26,12 @@ import {
     ITENS_ENCERRAMENTO
 } from "./regulamento-locacao.js";
 
+import {
+    iniciarCancelamentos,
+    mensagemErroCancelamento,
+    textoTaxa
+} from "./locacoes-cancelamento.js?v=20261231m";
+
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // MÓDULO DE LOCAÇÕES - ESPAÇO GOURMET E CHURRASQUEIRA
 //
@@ -37,8 +42,8 @@ import {
 //       passou das 08h00 seguintes: Devolução atrasada)
 //   3. Vistoria de devolução + chave .. Finalizada (com ou sem
 //                                       irregularidades)
-//   Antes da entrega a locação pode ser cancelada (com motivo;
-//   com menos de 24h, taxa de 20% - script 10).
+//   Antes da entrega pode ser solicitado o cancelamento: só vale
+//   depois de autorizado (locacoes-cancelamento.js, script 23).
 //
 // O inventário é o mesmo das vistorias de rotina; cada entrega
 // e devolução guarda a sua própria cópia dos itens conferidos.
@@ -56,13 +61,14 @@ const ESPACOS = {
 };
 
 const STATUS = {
-    aguardando_entrega: { nome: "Aguardando entrega", classe: "selo-aguardando" },
+    aguardando_entrega: { nome: "Reservado · aguardando entrega", classe: "selo-aguardando" },
+    cancelamento_solicitado: { nome: "Cancelamento solicitado", classe: "selo-irregular" },
     em_utilizacao: { nome: "Em utilização", classe: "selo-uso" },
     aguardando_devolucao: { nome: "Aguardando devolução", classe: "selo-urgente" },
     devolucao_atrasada: { nome: "Devolução atrasada", classe: "selo-irregular" },
-    finalizada: { nome: "Finalizada sem irregularidades", classe: "selo-ok" },
-    finalizada_irregular: { nome: "Finalizada com irregularidades", classe: "selo-irregular" },
-    cancelada: { nome: "Cancelada", classe: "selo-cancelada" }
+    finalizada: { nome: "Concluído sem irregularidades", classe: "selo-ok" },
+    finalizada_irregular: { nome: "Concluído com irregularidades", classe: "selo-irregular" },
+    cancelada: { nome: "Cancelado", classe: "selo-cancelada" }
 };
 
 const RESULTADOS = {
@@ -167,6 +173,8 @@ function mensagemErro(error) {
     if (error?.code === "23P01") {
         return "Já existe uma locação deste espaço nesse horário.";
     }
+
+    if (texto.includes("LOCACAO_CANCELAMENTO_")) return mensagemErroCancelamento(error);
 
     if (error?.code === "42501" || texto.includes("LOCACAO_SEM_PERMISSAO")) {
         return "Sem permissão para esta ação.";
@@ -293,6 +301,15 @@ export async function iniciarLocacoes(vinculo) {
         aviso.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
 
+    // CANCELAMENTO COM AUTORIZAÇÃO
+
+    const cancelamentos = iniciarCancelamentos({
+        modulo, vinculo, gerarId, periodo, formatarData,
+        criarTexto, criarBotao, mostrarAviso, recarregar,
+        nomesEspacos: Object.fromEntries(
+            Object.entries(ESPACOS).map(([id, e]) => [id, e.nome]))
+    });
+
     // WHATSAPP DO MORADOR (manual: abre a conversa com o texto pronto)
 
     function linhasItens(itens, titulo) {
@@ -375,6 +392,12 @@ export async function iniciarLocacoes(vinculo) {
         const valor = n => (erro ? "—" : String(n));
 
         elemento("ind-aguardando-entrega").textContent = valor(contar("aguardando_entrega"));
+        const pedidos = locacoes.filter(l => cancelamentos.pendente(l)).length;
+
+        elemento("ind-aguardando-entrega-detalhe").textContent = !erro && pedidos
+            ? `${pedidos} com cancelamento solicitado`
+            : "Reservas sem entrega da chave";
+
         elemento("ind-em-utilizacao").textContent = valor(contar("em_utilizacao"));
         const atrasadas = contar("devolucao_atrasada");
 
@@ -508,7 +531,8 @@ export async function iniciarLocacoes(vinculo) {
 
     function criarCartao(l) {
 
-        const status = statusEfetivo(l);
+        const pedidoPendente = cancelamentos.pendente(l);
+        const status = pedidoPendente ? "cancelamento_solicitado" : statusEfetivo(l);
         const info = STATUS[status] || { nome: status, classe: "selo" };
 
         const card = document.createElement("article");
@@ -615,13 +639,20 @@ export async function iniciarLocacoes(vinculo) {
                 `Cancelada em ${formatarData(l.cancelado_em)} por ${l.cancelado_por_nome || "—"}` +
                 `. Motivo: ${l.cancelado_motivo || "—"}`, "registro-obs"));
 
-            if (l.cancelamento_tardio) {
+            const aprovado = cancelamentos.pedidosDe(l).find(c => c.status === "aprovada");
+
+            if (aprovado) {
+                card.append(criarTexto("p", `Taxa de cancelamento: ${textoTaxa(aprovado)}`,
+                    aprovado.taxa_valor != null ? "locacao-aviso" : "locacao-linha"));
+            } else if (l.cancelamento_tardio) {
                 card.append(criarTexto("p",
                     "Cancelada com menos de 24h: taxa de 20%" +
                     (l.taxa_cancelamento != null ? ` (${formatarReais(l.taxa_cancelamento)})` : "") +
                     ", lançada no boleto.", "locacao-aviso"));
             }
         }
+
+        card.append(...cancelamentos.criarBlocos(l));
 
         // AÇÕES
 
@@ -637,12 +668,14 @@ export async function iniciarLocacoes(vinculo) {
 
         if (podeRegistrar && l.status === "aguardando_entrega") {
 
-            acoes.append(
-                criarBotao("Vistoria de entrega", "btn-primario btn-entrega",
-                    () => abrirVistoria(l, "entrega")),
-                criarBotao("Cancelar locação", "btn-secundario btn-cancelar-locacao",
-                    evento => cancelarLocacao(l, evento.currentTarget))
-            );
+            const entrega = criarBotao("Vistoria de entrega", "btn-primario btn-entrega",
+                () => abrirVistoria(l, "entrega"));
+
+            // Chave bloqueada até a decisão (o banco também recusa)
+            entrega.disabled = Boolean(pedidoPendente);
+            if (pedidoPendente) entrega.title = "Aguardando a decisão do cancelamento";
+
+            acoes.append(entrega, ...cancelamentos.criarAcoes(l));
         }
 
         if (podeRegistrar && l.status === "em_utilizacao") {
@@ -733,7 +766,7 @@ export async function iniciarLocacoes(vinculo) {
 
     async function recarregar() {
 
-        await carregarLocacoes();
+        await Promise.all([carregarLocacoes(), cancelamentos.carregar()]);
 
         if (modulo.isConnected) renderizar();
     }
@@ -960,59 +993,6 @@ export async function iniciarLocacoes(vinculo) {
             "sucesso"
         );
     });
-
-    // CANCELAR (antes da entrega)
-
-    async function cancelarLocacao(l, botao) {
-
-        // Menos de 24h antes do início: taxa de 20% (calculada pelo banco)
-        const tardio = menosDe24h(l.reserva_inicio);
-        const valorBase = l.valor ?? VALORES[l.espaco];
-
-        const avisoTaxa = tardio
-            ? "\n\n⚠ Faltam menos de 24h para o início: o cancelamento tem taxa de 20% " +
-              `(${formatarReais(valorBase * TAXA_CANCELAMENTO)}), lançada no boleto.`
-            : "\n\nCancelamento com mais de 24h de antecedência: sem taxa.";
-
-        const motivo = (prompt(
-            `Cancelar a locação de ${l.morador_nome}?${avisoTaxa}\n\nInforme o motivo:`
-        ) || "").trim();
-
-        if (!motivo) return;
-
-        if (motivo.length < 3) {
-            alert("Escreva um motivo com pelo menos 3 letras.");
-            return;
-        }
-
-        botao.disabled = true;
-
-        const { error } = await supabase.rpc("cancelar_locacao", {
-            p_locacao: l.id,
-            p_motivo: motivo.slice(0, 500)
-        });
-
-        if (error) {
-
-            console.error("Erro ao cancelar locação:", error);
-
-            if (botao.isConnected) botao.disabled = false;
-
-            mostrarAviso(mensagemErro(error), "erro");
-
-            await recarregar();
-
-            return;
-        }
-
-        await recarregar();
-
-        const cancelada = locacoes.find(x => x.id === l.id);
-
-        mostrarAviso("Locação cancelada. O horário ficou livre." +
-            (cancelada?.cancelamento_tardio
-                ? " Cancelamento com menos de 24h: taxa de 20% registrada." : ""), "info");
-    }
 
     // LISTA DE CONVIDADOS ENTREGUE NA PORTARIA (regra 2.9)
 
@@ -1434,7 +1414,7 @@ export async function iniciarLocacoes(vinculo) {
             const texto = mensagemErro(resultado.error);
 
             // Mudou de etapa em outro aparelho: fecha e atualiza
-            if (String(resultado.error.message || "").includes("LOCACAO_ETAPA_INVALIDA")) {
+            if (/LOCACAO_(ETAPA_INVALIDA|CANCELAMENTO_PENDENTE)/.test(resultado.error.message || "")) {
                 fecharVistoria(false);
                 await recarregar();
                 mostrarAviso(texto, "alerta");
