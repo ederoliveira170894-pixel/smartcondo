@@ -16,7 +16,7 @@ import {
 
 import {
     iniciarLocacoes
-} from "../modules/locacoes.js?v=20261231m";
+} from "../modules/locacoes.js?v=20261231n";
 
 import {
     iniciarLimpeza

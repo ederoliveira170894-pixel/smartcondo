@@ -717,6 +717,66 @@ export async function iniciarLocacoes(vinculo) {
         return card;
     }
 
+    // CARTÃO RECOLHÍVEL (Reservas e espaços em uso)
+    // Só a apresentação: o conteúdo é o mesmo cartão de criarCartao
+
+    // Reservas abertas: continuam abertas quando a lista é atualizada
+    const abertas = new Set();
+
+    function criarCartaoRecolhivel(l) {
+
+        const card = criarCartao(l);
+        const topo = card.querySelector(".registro-topo");
+        const selo = topo.querySelector(".selo");
+
+        topo.remove();
+
+        const conteudo = document.createElement("div");
+        conteudo.className = "locacao-conteudo";
+        conteudo.append(criarTexto("p", `Reserva: ${periodo(l)}`, "locacao-linha"),
+            ...card.childNodes);
+
+        const recorte = document.createElement("div");
+        recorte.append(conteudo);
+
+        const painel = document.createElement("div");
+        painel.className = "locacao-painel";
+        painel.id = `locacao-painel-${l.id}`;
+        painel.append(recorte);
+
+        const titulo = document.createElement("span");
+        titulo.className = "locacao-titulo";
+        titulo.append(
+            criarTexto("strong", ESPACOS[l.espaco]?.nome || l.espaco),
+            criarTexto("small", new Date(l.reserva_inicio).toLocaleDateString("pt-BR") +
+                ` · Unidade ${l.unidade}`)
+        );
+
+        const seta = criarTexto("span", "", "acordeao-seta");
+        seta.setAttribute("aria-hidden", "true");
+
+        const cabecalho = criarBotao("", "locacao-cabecalho", () => {
+            if (!abertas.delete(l.id)) abertas.add(l.id);
+            mostrar();
+        });
+
+        cabecalho.setAttribute("aria-controls", painel.id);
+        cabecalho.append(titulo, selo, seta);
+
+        function mostrar() {
+            const aberta = abertas.has(l.id);
+            card.classList.toggle("aberto", aberta);
+            cabecalho.setAttribute("aria-expanded", String(aberta));
+        }
+
+        mostrar();
+
+        card.classList.add("locacao-recolhivel");
+        card.append(cabecalho, painel);
+
+        return card;
+    }
+
     // LISTAS
 
     function estadoVazio(icone, titulo, texto) {
@@ -752,7 +812,7 @@ export async function iniciarLocacoes(vinculo) {
             .sort((a, b) => new Date(b.reserva_inicio) - new Date(a.reserva_inicio));
 
         listaAtivas.replaceChildren(...(ativas.length
-            ? ativas.map(criarCartao)
+            ? ativas.map(criarCartaoRecolhivel)
             : [estadoVazio("⇄", "Nenhuma reserva em andamento",
                 podeRegistrar ? "Toque em “+ Nova locação” para registrar." : "")]));
 

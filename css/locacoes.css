@@ -225,6 +225,117 @@
     display: none;
 }
 
+/* CARTÃO RECOLHÍVEL (Reservas e espaços em uso) */
+
+.locacao-recolhivel {
+    gap: 0;
+    padding: 0;
+}
+
+.locacao-cabecalho {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 12px;
+    width: 100%;
+    min-height: 60px;
+    padding: 12px 14px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: var(--texto);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.locacao-cabecalho:hover {
+    background: var(--fundo);
+}
+
+.locacao-cabecalho:focus-visible {
+    outline: 3px solid var(--destaque);
+    outline-offset: -3px;
+}
+
+.locacao-titulo {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.locacao-titulo strong,
+.locacao-titulo small {
+    display: block;
+}
+
+.locacao-titulo small {
+    margin-top: 2px;
+    color: var(--cinza);
+    font-size: 12px;
+}
+
+/* A altura anima de 0 até o tamanho do conteúdo; recolhido, os
+   botões também saem da navegação pelo teclado (visibility) */
+.locacao-painel {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition: grid-template-rows 0.25s ease, visibility 0.25s;
+}
+
+.locacao-recolhivel.aberto .locacao-painel {
+    grid-template-rows: 1fr;
+    visibility: visible;
+}
+
+/* Os botões têm "transition: 0.2s" para tudo: sem isto, apareceriam
+   atrasados em relação ao cartão */
+.locacao-painel button,
+.locacao-painel a {
+    transition-property: background-color, border-color, opacity;
+}
+
+.locacao-painel > div {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.locacao-conteudo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 2px 14px 14px;
+}
+
+.locacao-recolhivel.aberto .acordeao-seta::before {
+    transform: translateY(2px) rotate(-135deg);
+}
+
+@media (max-width: 768px) {
+
+    .locacao-cabecalho {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .locacao-cabecalho .selo {
+        grid-row: 2;
+        justify-self: start;
+    }
+
+    .locacao-cabecalho .acordeao-seta {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .locacao-painel {
+        transition: none;
+    }
+}
+
 /* CANCELAMENTO COM AUTORIZAÇÃO */
 
 .locacoes-acoes-topo {
