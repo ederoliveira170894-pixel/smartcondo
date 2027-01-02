@@ -123,8 +123,11 @@ BEGIN
         INSERT INTO public.locacoes (condominio_id, id_local, espaco,
             morador_nome, unidade, telefone, reserva_inicio, reserva_fim)
         VALUES (v_cond, v_reg, 'gourmet', 'Teste', '1', '11900000000',
-            now() + INTERVAL '50 years',
-            now() + INTERVAL '50 years 4 hours');
+            -- Às 10h00: dentro do horário permitido (script 24)
+            (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo')
+                + INTERVAL '50 years 10 hours') AT TIME ZONE 'America/Sao_Paulo',
+            (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo')
+                + INTERVAL '50 years 14 hours') AT TIME ZONE 'America/Sao_Paulo');
 
         SET LOCAL ROLE authenticated;
 

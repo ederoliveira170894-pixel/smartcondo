@@ -4,7 +4,7 @@ import { supabase } from "../services/supabase.js";
 import {
     verificarSessao,
     encerrarSessao
-} from "./sessao.js";
+} from "./sessao.js?v=20261231o";
 
 import {
     iniciarManutencoes
@@ -12,11 +12,11 @@ import {
 
 import {
     iniciarVistorias
-} from "../modules/vistorias.js";
+} from "../modules/vistorias.js?v=20270101a";
 
 import {
     iniciarLocacoes
-} from "../modules/locacoes.js?v=20261231n";
+} from "../modules/locacoes.js?v=20270101a";
 
 import {
     iniciarLimpeza
@@ -478,7 +478,7 @@ async function abrirLocacoes() {
 
     try {
 
-        const resposta = await fetch("./locacoes.html?v=20261231m");
+        const resposta = await fetch("./locacoes.html?v=20270101a");
 
         if (!resposta.ok) {
             throw new Error(`Erro HTTP: ${resposta.status}`);

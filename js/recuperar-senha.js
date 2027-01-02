@@ -122,13 +122,18 @@ formulario.addEventListener("submit", async (evento) => {
         mensagem.textContent = "Senha alterada. Redirecionando...";
         mensagem.className = "mensagem-sucesso";
 
+        // Senha nova: encerra a conta em todos os aparelhos
         const { error: erroSaida } = await supabase.auth.signOut({
-            scope: "local"
+            scope: "global"
         });
 
         if (erroSaida) {
+
+            await supabase.auth.signOut({ scope: "local" });
+
             mensagem.textContent =
-                "Senha alterada. Volte ao login para entrar.";
+                "Senha alterada, mas outros aparelhos podem continuar conectados. " +
+                "Volte ao login para entrar.";
             voltarLogin.hidden = false;
             return;
         }

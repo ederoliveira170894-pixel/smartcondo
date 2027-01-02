@@ -9,14 +9,20 @@ import {
 import {
     VALORES,
     LIMITE_ANUAL,
+    FUSO,
     formatarReais,
+    formatarDataHora,
+    anoDaData,
+    lerCampo,
+    paraCampo,
     regraDoDia,
     avisosHorario,
     menosDe24h,
+    excecoesReserva,
     prazoDevolucao,
     prazoListaConvidados,
     inicioSugerido
-} from "./regras-locacao.js";
+} from "./regras-locacao.js?v=20270101a";
 
 import {
     VERSAO_REGULAMENTO,
@@ -32,6 +38,10 @@ import {
     textoTaxa
 } from "./locacoes-cancelamento.js?v=20261231m";
 
+import { iniciarOperacao, usaEspaco } from "./locacoes-operacao.js?v=20270101a";
+
+import { abrirAviso } from "./dialogo-aviso.js?v=20270101a";
+
 // SMARTCONDO - VERSÁTIL SISTEMAS
 // MÓDULO DE LOCAÇÕES - ESPAÇO GOURMET E CHURRASQUEIRA
 //
@@ -44,6 +54,10 @@ import {
 //                                       irregularidades)
 //   Antes da entrega pode ser solicitado o cancelamento: só vale
 //   depois de autorizado (locacoes-cancelamento.js, script 23).
+//
+// Só reservas ativas (passos 1 e 2) e espaços interditados ocupam o
+// horário; concluídas e canceladas não (script 24). Hora real de
+// chave e encerramento: locacoes-operacao.js.
 //
 // O inventário é o mesmo das vistorias de rotina; cada entrega
 // e devolução guarda a sua própria cópia dos itens conferidos.
@@ -88,6 +102,27 @@ const ENCERRAMENTO = {
 };
 
 const ATIVAS = ["aguardando_entrega", "em_utilizacao"];
+
+// Motivos da autorização (os mesmos nomes do script 24)
+const TEXTO_24H = "Esta reserva está sendo registrada com menos de 24 horas de " +
+    "antecedência, conforme previsto no regulamento.";
+
+const EXCECOES = {
+    sem_antecedencia: () => TEXTO_24H,
+    apos_inicio: () => `${TEXTO_24H} O horário de início previsto já passou.`,
+    antes_da_abertura: () => "Atenção: o horário informado começa antes das 10h00, quando a " +
+        "chave é entregue e conferida com o zelador.",
+    apos_limite: regra => "Atenção: o horário informado ultrapassa o limite estabelecido pelo " +
+        `regulamento do condomínio. Limite: ${formatarDataHora(regra.limite)}.`,
+    limite_anual: () => `Esta unidade já atingiu o limite de ${LIMITE_ANUAL} reservas no ano.`
+};
+
+const NOTA_HORARIO = "A autorização de registro no sistema não deve ser interpretada como " +
+    "autorização automática para descumprimento do regulamento.";
+
+// Console sem dados do morador: só o código e o texto do banco
+const registrarErro = (texto, error) =>
+    console.error(`${texto}:`, error?.code || "-", error?.message || "");
 
 const DUAS_HORAS = 2 * 60 * 60 * 1000;
 const DOIS_DIAS = 2 * 24 * 60 * 60 * 1000;
@@ -159,6 +194,22 @@ function mensagemErro(error) {
 
     const texto = String(error?.message || "");
 
+    if (texto.includes("LOCACAO_ESPACO_INTERDITADO")) {
+        return "O espaço está interditado. Um administrador precisa liberar antes.";
+    }
+
+    if (texto.includes("LOCACAO_CHAVE_NAO_DEVOLVIDA")) {
+        return "A chave da locação anterior deste espaço ainda não foi devolvida. " +
+            "Registre a devolução primeiro.";
+    }
+
+    if (texto.includes("LOCACAO_ENCERRAMENTO_INVALIDO")) {
+        return "Confira o horário de encerramento: precisa ser depois do início e antes da " +
+            "devolução da chave.";
+    }
+
+    if (texto.includes("LOCACAO_HORA_CHAVE_INVALIDA")) return "Confira a hora real da chave.";
+
     // Campo ou função do script 10 ainda não criados
     if (error?.code === "PGRST204" || error?.code === "42703" ||
         (error?.code === "PGRST202" && texto.includes("registrar_lista_convidados"))) {
@@ -208,9 +259,13 @@ export async function iniciarLocacoes(vinculo) {
 
     const formatarData = valor =>
         new Date(valor).toLocaleString("pt-BR", {
+            timeZone: FUSO,
             dateStyle: "short",
             timeStyle: "short"
         });
+
+    const formatarDia = valor =>
+        new Date(valor).toLocaleDateString("pt-BR", { timeZone: FUSO });
 
     function periodo(l) {
 
@@ -218,10 +273,10 @@ export async function iniciarLocacoes(vinculo) {
         const fim = new Date(l.reserva_fim);
 
         const horaFim = fim.toLocaleTimeString("pt-BR", {
-            hour: "2-digit", minute: "2-digit"
+            timeZone: FUSO, hour: "2-digit", minute: "2-digit"
         });
 
-        return inicio.toDateString() === fim.toDateString()
+        return formatarDia(inicio) === formatarDia(fim)
             ? `${formatarData(inicio)} às ${horaFim}`
             : `${formatarData(inicio)} até ${formatarData(fim)}`;
     }
@@ -276,7 +331,7 @@ export async function iniciarLocacoes(vinculo) {
             .limit(500);
 
         if (error) {
-            console.error("Erro ao carregar locações:", error);
+            registrarErro("Erro ao carregar locações", error);
             erroCarregamento = mensagemErro(error);
             locacoes = [];
             return;
@@ -309,6 +364,26 @@ export async function iniciarLocacoes(vinculo) {
         nomesEspacos: Object.fromEntries(
             Object.entries(ESPACOS).map(([id, e]) => [id, e.nome]))
     });
+
+    // PREVISTO × REAL E INTERDIÇÕES (script 24)
+
+    const operacao = iniciarOperacao({
+        modulo, vinculo, gerarId, criarTexto, criarBotao, mostrarAviso,
+        mensagemErro, registrarErro, recarregar,
+        obterLocacoes: () => locacoes,
+        nomesEspacos: Object.fromEntries(
+            Object.entries(ESPACOS).map(([id, e]) => [id, e.nome]))
+    });
+
+    // Status da tela: quem ultrapassou o horário também conta como
+    // concluída com irregularidades
+    function situacaoDe(l, agora) {
+
+        const status = statusEfetivo(l, agora);
+
+        return status === "finalizada" && operacao.ultrapassou(l)
+            ? "finalizada_irregular" : status;
+    }
 
     // WHATSAPP DO MORADOR (manual: abre a conversa com o texto pronto)
 
@@ -344,7 +419,7 @@ export async function iniciarLocacoes(vinculo) {
         }
 
         if (l.entrega_em) {
-            linhas.push("", `Entrega da chave: ${formatarData(l.entrega_em)}`,
+            linhas.push("", `Entrega da chave: ${formatarData(l.chave_entregue_em || l.entrega_em)}`,
                 ...linhasItens(l.entrega_itens, "Conferência na entrega"));
             if (l.entrega_obs) linhas.push(`Obs.: ${l.entrega_obs}`);
         }
@@ -353,14 +428,19 @@ export async function iniciarLocacoes(vinculo) {
 
             const novos = problemasNovos(l.entrega_itens, l.devolucao_itens);
 
-            linhas.push("", `Devolução da chave: ${formatarData(l.devolucao_em)}`);
+            linhas.push("", `Devolução da chave: ${formatarData(l.chave_devolvida_em || l.devolucao_em)}`);
 
             if (novos.length) {
                 linhas.push("Problemas novos na devolução:",
                     ...novos.map(i => `- ${i.item} (${RESULTADOS[i.tipo] || "Irregular"})` +
                         `${i.obs ? `: ${i.obs}` : ""}`));
             } else {
-                linhas.push("Devolução sem irregularidades.");
+                linhas.push("Itens conferidos sem irregularidades.");
+            }
+
+            if (operacao.ultrapassou(l)) {
+                linhas.push("Encerramento depois do horário permitido " +
+                    `(limite: ${formatarData(operacao.limiteDe(l))}).`);
             }
 
             if (l.devolucao_obs) linhas.push(`Obs.: ${l.devolucao_obs}`);
@@ -386,7 +466,7 @@ export async function iniciarLocacoes(vinculo) {
     function atualizarIndicadores() {
 
         const agora = Date.now();
-        const contar = s => locacoes.filter(l => statusEfetivo(l, agora) === s).length;
+        const contar = s => locacoes.filter(l => situacaoDe(l, agora) === s).length;
 
         const erro = Boolean(erroCarregamento);
         const valor = n => (erro ? "—" : String(n));
@@ -532,7 +612,7 @@ export async function iniciarLocacoes(vinculo) {
     function criarCartao(l) {
 
         const pedidoPendente = cancelamentos.pendente(l);
-        const status = pedidoPendente ? "cancelamento_solicitado" : statusEfetivo(l);
+        const status = pedidoPendente ? "cancelamento_solicitado" : situacaoDe(l);
         const info = STATUS[status] || { nome: status, classe: "selo" };
 
         const card = document.createElement("article");
@@ -572,7 +652,8 @@ export async function iniciarLocacoes(vinculo) {
 
         const avisosRegistro = [
             l.fora_do_horario && "fora do horário permitido",
-            l.sem_antecedencia && "menos de 24h de antecedência",
+            l.sem_antecedencia && (l.excecao_tipos?.includes("apos_inicio")
+                ? "depois do início previsto" : "menos de 24h de antecedência"),
             l.acima_limite_anual && `acima de ${LIMITE_ANUAL} reservas no ano`
         ].filter(Boolean);
 
@@ -652,7 +733,7 @@ export async function iniciarLocacoes(vinculo) {
             }
         }
 
-        card.append(...cancelamentos.criarBlocos(l));
+        card.append(...operacao.criarBlocos(l), ...cancelamentos.criarBlocos(l));
 
         // AÇÕES
 
@@ -682,6 +763,8 @@ export async function iniciarLocacoes(vinculo) {
             acoes.append(criarBotao("Vistoria de devolução", "btn-primario btn-devolucao",
                 () => abrirVistoria(l, "devolucao")));
         }
+
+        acoes.append(...operacao.criarAcoes(l));
 
         if (l.entrega_itens) {
 
@@ -748,7 +831,7 @@ export async function iniciarLocacoes(vinculo) {
         titulo.className = "locacao-titulo";
         titulo.append(
             criarTexto("strong", ESPACOS[l.espaco]?.nome || l.espaco),
-            criarTexto("small", new Date(l.reserva_inicio).toLocaleDateString("pt-BR") +
+            criarTexto("small", formatarDia(l.reserva_inicio) +
                 ` · Unidade ${l.unidade}`)
         );
 
@@ -792,6 +875,7 @@ export async function iniciarLocacoes(vinculo) {
     function renderizar() {
 
         atualizarIndicadores();
+        operacao.renderizarInterdicoes();
 
         const listaAtivas = elemento("lista-locacoes-ativas");
         const listaHistorico = elemento("lista-locacoes-historico");
@@ -826,7 +910,7 @@ export async function iniciarLocacoes(vinculo) {
 
     async function recarregar() {
 
-        await Promise.all([carregarLocacoes(), cancelamentos.carregar()]);
+        await Promise.all([carregarLocacoes(), cancelamentos.carregar(), operacao.carregar()]);
 
         if (modulo.isConnected) renderizar();
     }
@@ -840,11 +924,21 @@ export async function iniciarLocacoes(vinculo) {
 
     let idLocalNova = null;
 
-    // Valor para <input type="datetime-local"> no horário do aparelho
-    const paraCampo = data => {
-        const d = new Date(data.getTime() - data.getTimezoneOffset() * 60000);
-        return d.toISOString().slice(0, 16);
-    };
+    // A pessoa escolheu o término? Senão, ele acompanha o início
+    let fimEscolhido = false;
+
+    const campoInicio = elemento("locacao-inicio");
+    const campoFim = elemento("locacao-fim");
+
+    function sugerirFim() {
+
+        const inicio = lerCampo(campoInicio.value);
+
+        if (inicio) {
+            campoFim.value = paraCampo(
+                regraDoDia(inicio, elemento("locacao-vespera").checked).limite);
+        }
+    }
 
     function abrirNovaLocacao() {
 
@@ -857,8 +951,9 @@ export async function iniciarLocacoes(vinculo) {
         // Sugestão: 10h00 com 24h de antecedência, até o fim do horário do dia
         const inicio = inicioSugerido();
 
-        elemento("locacao-inicio").value = paraCampo(inicio);
-        elemento("locacao-fim").value = paraCampo(regraDoDia(inicio).limite);
+        fimEscolhido = false;
+        campoInicio.value = paraCampo(inicio);
+        sugerirFim();
 
         atualizarInfoNova();
 
@@ -876,30 +971,95 @@ export async function iniciarLocacoes(vinculo) {
             : "Escolha o espaço para ver o valor da utilização.";
 
         const info = elemento("locacao-horario-info");
-        const inicio = new Date(elemento("locacao-inicio").value);
-        const fim = new Date(elemento("locacao-fim").value);
+        const lugares = elemento("locacao-disponibilidade");
+        const inicio = lerCampo(campoInicio.value);
+        const fim = lerCampo(campoFim.value);
 
-        if (Number.isNaN(inicio.getTime())) {
+        lugares.replaceChildren();
+
+        if (!inicio) {
             info.textContent = "";
             info.classList.remove("com-aviso");
             return;
         }
 
         const vespera = elemento("locacao-vespera").checked;
-        const avisos = Number.isNaN(fim.getTime()) || fim <= inicio
-            ? []
-            : avisosHorario(inicio, fim, vespera);
+        const avisos = [];
 
-        if (menosDe24h(inicio)) avisos.push("Menos de 24h de antecedência.");
+        if (fim && fim <= inicio) avisos.push(textoFimInvalido(inicio, fim));
+        else if (fim) avisos.push(...avisosHorario(inicio, fim, vespera));
+
+        if (inicio <= new Date()) avisos.push("O início previsto já passou.");
+        else if (menosDe24h(inicio)) avisos.push("Menos de 24h de antecedência.");
 
         info.textContent = `Horário permitido: ${regraDoDia(inicio, vespera).texto}.` +
             (avisos.length ? ` ⚠ ${avisos.join(" ")}` : "");
 
         info.classList.toggle("com-aviso", avisos.length > 0);
+
+        if (espaco && fim > inicio) {
+            lugares.append(...verificarEspacos(espaco, inicio, fim).map(e =>
+                criarTexto("li", e.texto, e.livre ? "info-livre" : "info-ocupado")));
+        }
     }
 
-    formNova.addEventListener("input", atualizarInfoNova);
-    formNova.addEventListener("change", atualizarInfoNova);
+    const textoFimInvalido = (inicio, fim) =>
+        `O término (${formatarDataHora(fim)}) precisa ser depois do início ` +
+        `(${formatarDataHora(inicio)}). Se terminar de madrugada, escolha o dia seguinte.`;
+
+    // DISPONIBILIDADE: cada espaço é verificado separadamente (a
+    // conjunta verifica os dois). Mesmas regras do banco, que confere
+    // de novo ao gravar.
+    function verificarEspacos(espaco, inicio, fim) {
+
+        const agora = new Date();
+
+        return ["gourmet", "churrasqueira"].filter(id => usaEspaco(espaco, id)).map(id => {
+
+            const nome = ESPACOS[id].nome;
+            const interdicao = operacao.interdicaoNoPeriodo(id, inicio, fim);
+
+            if (interdicao) {
+                return { livre: false, texto: `${nome}: interditado ` +
+                    `(${operacao.periodoInterdicao(interdicao)}). Motivo: ${interdicao.motivo}` };
+            }
+
+            const doEspaco = locacoes.filter(l => ehAtiva(l) && usaEspaco(l.espaco, id));
+
+            const ocupada = doEspaco.find(l =>
+                new Date(l.reserva_inicio) < fim && new Date(l.reserva_fim) > inicio);
+
+            if (ocupada) {
+                return { livre: false, texto: `${nome}: ocupado por outra reserva ` +
+                    `(unidade ${ocupada.unidade}, ${periodo(ocupada)})` };
+            }
+
+            const semDevolver = doEspaco.find(l =>
+                l.status === "em_utilizacao" && new Date(l.reserva_fim) <= agora);
+
+            if (semDevolver && inicio <= agora && new Date(semDevolver.reserva_inicio) < fim) {
+                return { livre: false, texto: `${nome}: aguardando a devolução da chave ` +
+                    `(unidade ${semDevolver.unidade})` };
+            }
+
+            return { livre: true, texto: `${nome}: disponível` + (semDevolver
+                ? `. A chave da unidade ${semDevolver.unidade} ainda precisa ser devolvida` : "") };
+        });
+    }
+
+    // Qualquer mudança apaga o erro da tentativa anterior
+    formNova.addEventListener("input", evento => {
+
+        if (evento.target === campoFim) fimEscolhido = true;
+
+        mensagemNova.textContent = "";
+
+        if (!fimEscolhido && [campoInicio, elemento("locacao-vespera")].includes(evento.target)) {
+            sugerirFim();
+        }
+
+        atualizarInfoNova();
+    });
 
     function fecharNovaLocacao() {
 
@@ -922,12 +1082,12 @@ export async function iniciarLocacoes(vinculo) {
 
         if (!podeRegistrar || botaoSalvarNova.disabled) return;
 
+        mensagemNova.textContent = "";
+
         const espaco = formNova.querySelector('input[name="espaco"]:checked')?.value;
         const morador = elemento("locacao-morador").value.trim();
         const unidade = elemento("locacao-unidade").value.trim();
         const telefone = apenasDigitos(elemento("locacao-telefone").value);
-        const inicioTexto = elemento("locacao-inicio").value;
-        const fimTexto = elemento("locacao-fim").value;
 
         if (!espaco) return erroNova("Escolha o espaço.",
             formNova.querySelector('input[name="espaco"]'));
@@ -950,97 +1110,136 @@ export async function iniciarLocacoes(vinculo) {
                 elemento("locacao-telefone"));
         }
 
-        const inicio = new Date(inicioTexto);
-        const fim = new Date(fimTexto);
+        // Dia e hora completos, no horário de Brasília
+        const inicio = lerCampo(campoInicio.value);
+        const fim = lerCampo(campoFim.value);
 
-        if (!inicioTexto || Number.isNaN(inicio.getTime())) {
-            return erroNova("Informe o início da reserva.", elemento("locacao-inicio"));
-        }
+        if (!inicio) return erroNova("Informe o início da reserva.", campoInicio);
 
-        if (!fimTexto || Number.isNaN(fim.getTime())) {
-            return erroNova("Informe o término da reserva.", elemento("locacao-fim"));
-        }
+        if (!fim) return erroNova("Informe o término da reserva.", campoFim);
 
-        if (fim <= inicio) {
-            return erroNova("O término precisa ser depois do início.", elemento("locacao-fim"));
-        }
+        if (fim <= inicio) return erroNova(textoFimInvalido(inicio, fim), campoFim);
 
         if (fim - inicio > DOIS_DIAS) {
-            return erroNova("A reserva pode durar no máximo 2 dias.", elemento("locacao-fim"));
+            return erroNova("A reserva pode durar no máximo 2 dias.", campoFim);
         }
 
         if (fim.getTime() < Date.now() - DUAS_HORAS) {
-            return erroNova("Esta reserva já terminou. Confira a data.", elemento("locacao-inicio"));
+            return erroNova("Esta reserva já terminou. Confira a data.", campoInicio);
         }
 
-        // Regras do termo: só avisam (a reserva oficial é no app da administradora)
         const vespera = elemento("locacao-vespera").checked;
-        const foraDoHorario = avisosHorario(inicio, fim, vespera);
-        const semAntecedencia = menosDe24h(inicio);
+        const janela = idLocalNova;
+
+        const liberarBotao = () => {
+            botaoSalvarNova.disabled = false;
+            botaoSalvarNova.textContent = "Registrar locação";
+        };
+
+        // Confere com o que está gravado agora, não com a lista da tela
+        botaoSalvarNova.disabled = true;
+        botaoSalvarNova.textContent = "Verificando...";
+
+        const falha = await atualizarParaConferir();
+
+        // Fechou a janela enquanto conferia
+        if (!dialogoNova.open || janela !== idLocalNova) return liberarBotao();
+
+        if (falha) {
+            liberarBotao();
+            return erroNova(falha);
+        }
+
+        atualizarInfoNova();
+
+        const jaGravada = locacoes.some(l => l.id_local === idLocalNova);
+        const espacos = verificarEspacos(espaco, inicio, fim);
+
+        if (!jaGravada && espacos.some(e => !e.livre)) {
+
+            liberarBotao();
+
+            return avisarImpedimento(espacos);
+        }
 
         const mesmaUnidade = texto => String(texto || "").trim().toLowerCase();
-        const ano = inicio.getFullYear();
 
-        const reservasNoAno = locacoes.filter(x =>
+        const noAno = locacoes.filter(x =>
             x.status !== "cancelada" &&
             mesmaUnidade(x.unidade) === mesmaUnidade(unidade) &&
-            new Date(x.reserva_inicio).getFullYear() === ano
+            anoDaData(x.reserva_inicio) === anoDaData(inicio)
         ).length;
 
-        const acimaLimite = reservasNoAno >= LIMITE_ANUAL;
+        let tipos = excecoesReserva({ inicio, fim, vespera, noAno });
+        let justificativa = null;
+        let error = null;
 
-        const avisos = [...foraDoHorario];
+        for (let tentativa = 0; tentativa < 2; tentativa++) {
 
-        if (semAntecedencia) {
-            avisos.push("Reserva com menos de 24 horas de antecedência " +
-                "(o regulamento pede no mínimo 24h).");
+            if (tipos.length && !jaGravada) {
+
+                if (!operacao.ativo) {
+                    liberarBotao();
+                    return erroNova("Reservas excepcionais ainda não ativadas: " +
+                        "rode o script 24 no Supabase.");
+                }
+
+                const resposta = await pedirAutorizacao(tipos, inicio, vespera, espacos);
+
+                if (!resposta) return liberarBotao();
+
+                justificativa = resposta.justificativa;
+            }
+
+            botaoSalvarNova.textContent = "Registrando...";
+
+            ({ error } = await supabase.from("locacoes").insert({
+                condominio_id: condominioId,
+                id_local: idLocalNova,
+                espaco,
+                morador_nome: morador,
+                unidade,
+                telefone,
+                reserva_inicio: inicio.toISOString(),
+                reserva_fim: fim.toISOString(),
+                observacao: elemento("locacao-observacao").value.trim() || null,
+                solicitado_por: elemento("locacao-solicitado").value.trim() || null,
+                tipo_morador: tipoMorador,
+                vespera_feriado: vespera,
+                fora_do_horario: tipos.some(t => ["antes_da_abertura", "apos_limite"].includes(t)),
+                sem_antecedencia: tipos.some(t => ["sem_antecedencia", "apos_inicio"].includes(t)),
+                acima_limite_anual: tipos.includes("limite_anual"),
+                regulamento_versao: VERSAO_REGULAMENTO,
+                ...(justificativa ? { excecao_justificativa: justificativa } : {})
+            }));
+
+            // O relógio do banco é que vale: pede a autorização que faltou
+            const pedida = /LOCACAO_JUSTIFICATIVA_OBRIGATORIA: ([a-z_,]+)/.exec(error?.message);
+
+            if (!pedida) break;
+
+            tipos = pedida[1].split(",").filter(t => EXCECOES[t]);
         }
 
-        if (acimaLimite) {
-            avisos.push(`A unidade ${unidade} já tem ${reservasNoAno} reservas em ${ano} ` +
-                `(limite de ${LIMITE_ANUAL} por ano nos períodos de alta demanda).`);
-        }
-
-        if (avisos.length &&
-            !confirm(`Atenção:\n\n- ${avisos.join("\n- ")}\n\nRegistrar mesmo assim?`)) {
-            return;
-        }
-
-        botaoSalvarNova.disabled = true;
-        botaoSalvarNova.textContent = "Registrando...";
-        mensagemNova.textContent = "";
-
-        const { error } = await supabase.from("locacoes").insert({
-            condominio_id: condominioId,
-            id_local: idLocalNova,
-            espaco,
-            morador_nome: morador,
-            unidade,
-            telefone,
-            reserva_inicio: inicio.toISOString(),
-            reserva_fim: fim.toISOString(),
-            observacao: elemento("locacao-observacao").value.trim() || null,
-            solicitado_por: elemento("locacao-solicitado").value.trim() || null,
-            tipo_morador: tipoMorador,
-            vespera_feriado: vespera,
-            fora_do_horario: foraDoHorario.length > 0,
-            sem_antecedencia: semAntecedencia,
-            acima_limite_anual: acimaLimite,
-            regulamento_versao: VERSAO_REGULAMENTO
-        });
-
-        botaoSalvarNova.textContent = "Registrar locação";
+        liberarBotao();
 
         // 23505 = já gravada (envio repetido)
         if (error && error.code !== "23505") {
 
-            // Conflito de horário é uma recusa esperada, não uma falha
-            if (error.code !== "23P01") console.error("Erro ao registrar locação:", error);
+            // Outra pessoa reservou, interditou ou está com a chave
+            if (error.code === "23P01") {
 
-            botaoSalvarNova.disabled = false;
-            mensagemNova.textContent = mensagemErro(error);
+                await atualizarParaConferir();
 
-            return;
+                const agora = verificarEspacos(espaco, inicio, fim);
+
+                return avisarImpedimento(agora.some(e => !e.livre)
+                    ? agora : [{ livre: false, texto: mensagemErro(error) }]);
+            }
+
+            registrarErro("Erro ao registrar locação", error);
+
+            return erroNova(mensagemErro(error));
         }
 
         fecharNovaLocacao();
@@ -1054,12 +1253,68 @@ export async function iniciarLocacoes(vinculo) {
         );
     });
 
+    // Busca os dados de novo. Devolve o texto do erro, ou null
+    async function atualizarParaConferir() {
+
+        const anteriores = locacoes;
+
+        const [, operacaoOk] = await Promise.all([carregarLocacoes(), operacao.carregar()]);
+
+        if (!erroCarregamento && operacaoOk) return null;
+
+        // Mantém na tela o que já estava carregado
+        const texto = erroCarregamento || mensagemErro(null);
+
+        if (erroCarregamento) locacoes = anteriores;
+        erroCarregamento = null;
+
+        return texto;
+    }
+
+    const avisarImpedimento = espacos => abrirAviso({
+        tipo: "impedimento",
+        titulo: "Espaço indisponível",
+        motivos: ["A reserva não foi registrada: o espaço não está livre no período escolhido."],
+        informacoes: espacos
+    });
+
+    // Todos os avisos numa única confirmação
+    function pedirAutorizacao(tipos, inicio, vespera, espacos) {
+
+        const regra = regraDoDia(inicio, vespera);
+        const foraDoHorario = tipos.some(t => ["antes_da_abertura", "apos_limite"].includes(t));
+        const so24h = tipos.every(t => ["sem_antecedencia", "apos_inicio"].includes(t));
+
+        return abrirAviso({
+            titulo: so24h ? "Reserva excepcional" : "Reserva fora das regras",
+            motivos: [...tipos.map(t => EXCECOES[t](regra)),
+                `${espacos.length > 1 ? "Os espaços encontram-se disponíveis"
+                    : "O espaço encontra-se disponível"}.`],
+            informacoes: espacos,
+            pergunta: so24h
+                ? "Deseja registrar uma reserva excepcional?" : "Deseja registrar mesmo assim?",
+            justificativa: {
+                rotulo: "Justificativa (fica no histórico com o seu nome e o horário)",
+                exemplo: "Ex.: autorizado pela administração"
+            },
+            nota: foraDoHorario ? NOTA_HORARIO : "",
+            confirmar: "Autorizar e registrar"
+        });
+    }
+
     // LISTA DE CONVIDADOS ENTREGUE NA PORTARIA (regra 2.9)
 
     async function registrarListaConvidados(l, botao) {
 
-        if (!confirm(`Confirmar que a lista de convidados e prestadores de ` +
-            `${l.morador_nome} foi entregue na portaria?`)) return;
+        const resposta = await abrirAviso({
+            tipo: "pergunta",
+            titulo: "Lista de convidados",
+            motivos: [`Confirmar que a lista de convidados e prestadores de ${l.morador_nome} ` +
+                "foi entregue na portaria?"],
+            confirmar: "Confirmar entrega"
+        });
+
+        if (!resposta) return;
 
         botao.disabled = true;
 
@@ -1069,7 +1324,7 @@ export async function iniciarLocacoes(vinculo) {
 
         if (error) {
 
-            console.error("Erro ao registrar lista de convidados:", error);
+            registrarErro("Erro ao registrar lista de convidados", error);
 
             if (botao.isConnected) botao.disabled = false;
 
@@ -1092,8 +1347,15 @@ export async function iniciarLocacoes(vinculo) {
     const botaoSalvarVistoria = elemento("btn-salvar-vistoria-locacao");
     const confirmaChave = elemento("confirma-chave-locacao");
     const blocoIrregular = elemento("locacao-irregular");
+    const campoChave = elemento("hora-chave-locacao");
+    const areaEncerramento = elemento("encerramento-vistoria");
 
-    // { locacao, modo, itens: [{ ambiente, item }], chamadoCriado }
+    elemento("btn-hora-chave-agora").addEventListener("click", () => {
+        campoChave.value = paraCampo(new Date());
+    });
+
+    // { locacao, modo, itens: [{ ambiente, item }], chamadoCriado,
+    //   encerramento: campos da hora real (só na devolução) }
     let vistoriaAtual = null;
     let contadorCampos = 0;
 
@@ -1252,11 +1514,41 @@ export async function iniciarLocacoes(vinculo) {
 
         areaItens.replaceChildren(...secoes);
 
+        // Hora real da chave: na entrega sugere agora; na devolução fica
+        // vazia, porque a chave pode ter voltado antes do registro
+        elemento("linha-hora-chave").hidden = !operacao.ativo;
+        elemento("rotulo-hora-chave").textContent = entrega
+            ? "Hora real da entrega da chave" : "Hora real da devolução da chave";
+        campoChave.value = entrega ? paraCampo(new Date()) : "";
+        campoChave.max = paraCampo(new Date());
+
+        prepararEncerramento(l, entrega);
+
         blocoIrregular.hidden = true;
         botaoSalvarVistoria.disabled = false;
 
         dialogoVistoria.showModal();
         dialogoVistoria.querySelector(".dialogo-corpo").scrollTop = 0;
+    }
+
+    // Encerramento real: pedido na devolução. Se já foi registrado
+    // (ex.: por quem estava de plantão à noite), só mostra
+    function prepararEncerramento(l, entrega) {
+
+        areaEncerramento.replaceChildren();
+
+        if (entrega || !operacao.ativo) return;
+
+        const anterior = operacao.encerramentoDe(l);
+
+        if (anterior?.verificado) {
+            areaEncerramento.append(criarTexto("p", "Encerramento já registrado: " +
+                `${operacao.textoEncerramento(anterior)}.`, "locacao-etapa"));
+            return;
+        }
+
+        vistoriaAtual.encerramento = operacao.criarCampos(l);
+        areaEncerramento.append(vistoriaAtual.encerramento.elemento);
     }
 
     function lerRespostas() {
@@ -1308,12 +1600,25 @@ export async function iniciarLocacoes(vinculo) {
         elemento("linha-chamado-locacao").hidden = !novos.some(i => i.tipo === "avaria");
     }
 
-    function fecharVistoria(perguntar) {
+    async function fecharVistoria(perguntar) {
 
-        const respondeu = vistoriaAtual && lerRespostas().some(r => r.valor);
+        const atual = vistoriaAtual;
+        const respondeu = atual && (lerRespostas().some(r => r.valor) ||
+            atual.encerramento?.preenchido());
 
-        if (perguntar && respondeu && !confirm("Sair sem salvar esta vistoria?")) return;
+        if (perguntar && respondeu) {
 
+            const resposta = await abrirAviso({
+                titulo: "Sair da vistoria",
+                motivos: ["Sair sem salvar esta vistoria? As respostas serão perdidas."],
+                cancelar: "Continuar preenchendo",
+                confirmar: "Sair sem salvar"
+            });
+
+            if (!resposta || vistoriaAtual !== atual) return;
+        }
+
+        atual?.encerramento?.liberar();
         vistoriaAtual = null;
 
         if (dialogoVistoria.open) dialogoVistoria.close();
@@ -1411,21 +1716,56 @@ export async function iniciarLocacoes(vinculo) {
                 : "Confirme que a chave foi devolvida.", confirmaChave);
         }
 
+        const horaChave = lerCampo(campoChave.value);
+
+        if (campoChave.value && !horaChave) {
+            return erroVistoria("Confira a hora real da chave.", campoChave);
+        }
+
+        if (horaChave > new Date()) {
+            return erroVistoria("A hora real da chave não pode ser depois de agora.", campoChave);
+        }
+
+        const entregue = l.chave_entregue_em || l.entrega_em;
+
+        if (modo === "devolucao" && horaChave && horaChave < lerCampo(paraCampo(entregue))) {
+            return erroVistoria("A chave não pode ser devolvida antes da entrega " +
+                `(${formatarDataHora(entregue)}).`, campoChave);
+        }
+
+        let encerramento = null;
+
+        if (vistoriaAtual.encerramento) {
+
+            encerramento = vistoriaAtual.encerramento.ler(horaChave);
+
+            if (!encerramento) {
+                return erroVistoria("Confira o encerramento da utilização.");
+            }
+        }
+
         const itens = montarItens(respostas);
         const observacao = elemento("obs-vistoria-locacao").value.trim() || null;
 
         botaoSalvarVistoria.disabled = true;
         mensagemVistoria.textContent = "";
 
+        // Fotos primeiro: se faltar internet, nada fica pela metade
+        if (encerramento && !await vistoriaAtual.encerramento.enviarFotos(encerramento)) {
+            botaoSalvarVistoria.disabled = false;
+            return erroVistoria("Uma foto de evidência não foi enviada. Tente de novo.");
+        }
+
         let resultado;
 
         if (modo === "entrega") {
 
-            resultado = await supabase.rpc("registrar_entrega_locacao", {
-                p_locacao: l.id,
-                p_itens: itens,
-                p_obs: observacao
-            });
+            const dados = { p_locacao: l.id, p_itens: itens, p_obs: observacao };
+
+            resultado = operacao.ativo
+                ? await supabase.rpc("entregar_chave_locacao",
+                    { ...dados, p_chave_em: horaChave?.toISOString() || null })
+                : await supabase.rpc("registrar_entrega_locacao", dados);
 
         } else {
 
@@ -1444,7 +1784,7 @@ export async function iniciarLocacoes(vinculo) {
 
                 if (error) {
 
-                    console.error("Erro ao abrir manutenção:", error);
+                    registrarErro("Erro ao abrir manutenção", error);
 
                     botaoSalvarVistoria.disabled = false;
 
@@ -1457,17 +1797,25 @@ export async function iniciarLocacoes(vinculo) {
                 vistoriaAtual.chamadoCriado = data.id;
             }
 
-            resultado = await supabase.rpc("registrar_devolucao_locacao", {
+            const dados = {
                 p_locacao: l.id,
                 p_itens: itens,
                 p_obs: observacao,
                 p_chamado: vistoriaAtual.chamadoCriado
-            });
+            };
+
+            resultado = operacao.ativo
+                ? await supabase.rpc("concluir_devolucao_locacao", {
+                    ...dados,
+                    p_chave_em: horaChave?.toISOString() || null,
+                    p_encerramento: encerramento
+                })
+                : await supabase.rpc("registrar_devolucao_locacao", dados);
         }
 
         if (resultado.error) {
 
-            console.error("Erro ao registrar vistoria da locação:", resultado.error);
+            registrarErro("Erro ao registrar vistoria da locação", resultado.error);
 
             botaoSalvarVistoria.disabled = false;
 
@@ -1505,14 +1853,18 @@ export async function iniciarLocacoes(vinculo) {
 
             const novos = problemasNovos(l.entrega_itens, itens).length;
 
+            const passou = operacao.ultrapassou(l)
+                ? " Horário permitido ultrapassado: registrado como irregularidade, sem multa."
+                : "";
+
             mostrarAviso(
-                novos
+                (novos
                     ? `Devolução registrada com ${novos} ${novos === 1
                         ? "problema novo" : "problemas novos"}.` +
                       (chamadoCriado || atualizada.chamado_id
                           ? " Manutenção aberta em Manutenções." : "")
-                    : "Devolução registrada sem problemas novos. Locação finalizada.",
-                novos ? "alerta" : "sucesso",
+                    : "Devolução registrada sem problemas novos. Locação finalizada.") + passou,
+                novos || passou ? "alerta" : "sucesso",
                 criarLinkMorador(atualizada)
             );
         }
@@ -1550,9 +1902,9 @@ export async function iniciarLocacoes(vinculo) {
             ["Lista de convidados", l.lista_convidados_em
                 ? `Entregue na portaria em ${formatarData(l.lista_convidados_em)}` : "—"],
             ["Entrega da chave", l.entrega_em
-                ? `${formatarData(l.entrega_em)} (${l.entrega_por_nome})` : "—"],
+                ? `${formatarData(l.chave_entregue_em || l.entrega_em)} (${l.entrega_por_nome})` : "—"],
             ["Devolução da chave", l.devolucao_em
-                ? `${formatarData(l.devolucao_em)} (${l.devolucao_por_nome})`
+                ? `${formatarData(l.chave_devolvida_em || l.devolucao_em)} (${l.devolucao_por_nome})`
                 : `Até ${formatarData(prazoDevolucao(l.reserva_fim))}`]
         ].forEach(([rotulo, valor]) => {
             dados.append(criarTexto("dt", rotulo), criarTexto("dd", valor));
@@ -1618,4 +1970,22 @@ export async function iniciarLocacoes(vinculo) {
     }
 
     await recarregar();
+
+    // O horário passa com a tela aberta (ou com o aplicativo em segundo
+    // plano): "Em utilização" vira "Aguardando devolução" sozinho
+    const retrato = () => locacoes.map(l => situacaoDe(l)).join();
+
+    let ultimo = retrato();
+
+    const relogioTela = setInterval(() => {
+
+        if (!modulo.isConnected) return clearInterval(relogioTela);
+
+        const atual = retrato();
+
+        if (atual !== ultimo && !erroCarregamento) renderizar();
+
+        ultimo = atual;
+
+    }, 30000);
 }

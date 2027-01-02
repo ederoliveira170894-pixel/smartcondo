@@ -15,11 +15,18 @@ export async function verificarSessao() {
 
 export async function encerrarSessao() {
 
-    const { error } = await supabase.auth.signOut();
+    // Só este aparelho: os outros continuam conectados
+    const { error } = await supabase.auth.signOut({ scope: "local" });
 
     if (error) {
-        alert("Não foi possível encerrar a sessão.");
-        return;
+
+        // Sem internet a sessão sai do aparelho mesmo com erro no servidor
+        const { data } = await supabase.auth.getSession();
+
+        if (data.session) {
+            alert("Não foi possível encerrar a sessão.");
+            return;
+        }
     }
 
     window.location.replace("../index.html");

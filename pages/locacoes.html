@@ -16,6 +16,10 @@
                 Regras de cancelamento
             </button>
 
+            <button type="button" id="btn-interditar-espaco" class="btn-secundario" hidden>
+                Interditar espaço
+            </button>
+
             <button type="button" id="btn-nova-locacao" class="btn-primario" hidden>
                 + Nova locação
             </button>
@@ -55,6 +59,11 @@
     </section>
 
     <div id="aviso-locacao" class="aviso-vistoria" role="status" hidden></div>
+
+    <!-- ESPAÇOS INTERDITADOS (só aparece quando houver) -->
+
+    <section id="interdicoes-locacao" class="interdicoes-locacao"
+        aria-label="Espaços interditados" hidden></section>
 
     <!-- LOCAÇÕES EM ANDAMENTO -->
 
@@ -211,6 +220,9 @@
 
                 <p id="locacao-horario-info" class="locacao-horario-info" aria-live="polite"></p>
 
+                <ul id="locacao-disponibilidade" class="locacao-disponibilidade"
+                    aria-label="Disponibilidade" aria-live="polite"></ul>
+
                 <div class="campo">
                     <label for="locacao-observacao">Observação (opcional)</label>
                     <textarea id="locacao-observacao" rows="2" maxlength="1000"
@@ -286,6 +298,22 @@
                     <textarea id="obs-vistoria-locacao" rows="3" maxlength="2000"></textarea>
                 </div>
 
+                <div id="encerramento-vistoria"></div>
+
+                <div id="linha-hora-chave" class="campo" hidden>
+                    <label for="hora-chave-locacao" id="rotulo-hora-chave">Hora real da chave</label>
+                    <div class="campo-com-botao">
+                        <input type="datetime-local" id="hora-chave-locacao">
+                        <button type="button" id="btn-hora-chave-agora" class="btn-secundario">
+                            Agora
+                        </button>
+                    </div>
+                    <small class="ocorrencias-ajuda">
+                        Se não souber a hora real, deixe vazio. A hora deste
+                        registro é gravada à parte.
+                    </small>
+                </div>
+
                 <label class="check-linha confirma-chave">
                     <input type="checkbox" id="confirma-chave-locacao">
                     <span id="texto-chave-locacao">Chave entregue ao morador</span>
@@ -301,6 +329,230 @@
                 </button>
                 <button type="submit" id="btn-salvar-vistoria-locacao" class="btn-primario">
                     Confirmar entrega
+                </button>
+            </footer>
+
+        </form>
+
+    </dialog>
+
+    <!-- ENCERRAMENTO REAL: campos usados na devolução e na janela própria -->
+
+    <template id="modelo-encerramento">
+
+        <fieldset class="campo escolha-espaco encerramento-campos">
+
+            <legend>Encerramento da utilização</legend>
+
+            <p class="encerramento-previsto registro-obs"></p>
+
+            <label class="check-linha">
+                <input type="radio" name="verificado" value="sim">
+                Horário de encerramento conhecido
+            </label>
+
+            <label class="check-linha">
+                <input type="radio" name="verificado" value="nao">
+                Horário de encerramento não verificado
+            </label>
+
+            <div class="encerramento-conhecido" hidden>
+
+                <div class="campo">
+                    <label for="hora">Dia e hora do encerramento</label>
+                    <input type="datetime-local" id="hora" class="encerramento-hora">
+                </div>
+
+                <div class="campo">
+                    <label for="origem">De onde veio o horário</label>
+                    <select id="origem" class="encerramento-origem">
+                        <option value="">Escolha a origem</option>
+                        <option value="responsavel">Verificado por mim</option>
+                        <option value="colaborador">Verificado por outro colaborador</option>
+                        <option value="morador">Informado pelo morador</option>
+                    </select>
+                </div>
+
+                <div class="campo encerramento-informante" hidden>
+                    <label for="quem">Nome do colaborador</label>
+                    <input type="text" id="quem" class="encerramento-quem"
+                        maxlength="120" autocomplete="off">
+                </div>
+
+                <p class="encerramento-resultado" aria-live="polite" hidden></p>
+
+            </div>
+
+            <div class="encerramento-desconhecido" hidden>
+
+                <p><strong>Ultrapassou o horário permitido?</strong></p>
+
+                <label class="check-linha">
+                    <input type="radio" name="ultrapassou" value="sim"> Sim
+                </label>
+
+                <label class="check-linha">
+                    <input type="radio" name="ultrapassou" value="nao"> Não
+                </label>
+
+                <label class="check-linha">
+                    <input type="radio" name="ultrapassou" value="desconhecido"> Não verificado
+                </label>
+
+                <p class="ocorrencias-ajuda">
+                    O horário pode ser informado depois, no cartão da locação.
+                </p>
+
+            </div>
+
+            <div class="campo">
+                <label for="obs">Observações do encerramento (opcional)</label>
+                <textarea id="obs" class="encerramento-obs" rows="2" maxlength="1000"></textarea>
+            </div>
+
+            <div class="fotos-area">
+
+                <input type="file" id="camera" class="foto-input" accept="image/*"
+                    capture="environment">
+                <label for="camera" class="btn-foto">Tirar foto</label>
+
+                <input type="file" id="galeria" class="foto-input" accept="image/*" multiple>
+                <label for="galeria" class="btn-foto">Escolher da galeria</label>
+
+                <small class="fotos-dica">Evidências (opcional, até 6 fotos)</small>
+
+                <div class="fotos-miniaturas"></div>
+
+            </div>
+
+            <p class="mensagem-erro encerramento-erro" role="alert"></p>
+
+        </fieldset>
+
+    </template>
+
+    <dialog id="dialogo-encerramento"
+        class="dialogo-vistoria"
+        aria-labelledby="titulo-encerramento">
+
+        <form id="form-encerramento" novalidate>
+
+            <header class="dialogo-cabecalho">
+
+                <div>
+                    <h2 id="titulo-encerramento">Encerramento da utilização</h2>
+                    <p id="resumo-encerramento"></p>
+                </div>
+
+                <button type="button" id="btn-fechar-encerramento"
+                    class="btn-fechar" aria-label="Fechar">✕</button>
+
+            </header>
+
+            <div class="dialogo-corpo">
+
+                <div id="campos-encerramento"></div>
+
+                <p class="ocorrencias-ajuda">
+                    O registro fica com o seu nome e o horário. Os registros
+                    anteriores e os dados da reserva não mudam.
+                </p>
+
+                <p id="mensagem-encerramento" class="mensagem-erro" role="alert"></p>
+
+            </div>
+
+            <footer class="dialogo-rodape">
+                <button type="button" id="btn-voltar-encerramento" class="btn-secundario">
+                    Voltar
+                </button>
+                <button type="submit" id="btn-salvar-encerramento" class="btn-primario">
+                    Salvar encerramento
+                </button>
+            </footer>
+
+        </form>
+
+    </dialog>
+
+    <!-- INTERDITAR ESPAÇO (janela) -->
+
+    <dialog id="dialogo-interdicao"
+        class="dialogo-vistoria"
+        aria-labelledby="titulo-interdicao">
+
+        <form id="form-interdicao" novalidate>
+
+            <header class="dialogo-cabecalho">
+
+                <div>
+                    <h2 id="titulo-interdicao">Interditar espaço</h2>
+                    <p>Impede novas reservas e a entrega da chave</p>
+                </div>
+
+                <button type="button" id="btn-fechar-interdicao"
+                    class="btn-fechar" aria-label="Fechar">✕</button>
+
+            </header>
+
+            <div class="dialogo-corpo">
+
+                <fieldset class="campo escolha-espaco">
+
+                    <legend>Espaço</legend>
+
+                    <label class="check-linha">
+                        <input type="radio" name="interdicao-espaco" value="gourmet">
+                        Espaço Gourmet
+                    </label>
+
+                    <label class="check-linha">
+                        <input type="radio" name="interdicao-espaco" value="churrasqueira">
+                        Churrasqueira
+                    </label>
+
+                    <label class="check-linha">
+                        <input type="radio" name="interdicao-espaco" value="ambos">
+                        Ambos (Espaço Gourmet + Churrasqueira)
+                    </label>
+
+                </fieldset>
+
+                <div class="campo">
+                    <label for="interdicao-motivo">Motivo</label>
+                    <textarea id="interdicao-motivo" rows="2" maxlength="500"
+                        placeholder="Ex.: vazamento na pia"></textarea>
+                </div>
+
+                <div class="campos-lado">
+
+                    <div class="campo">
+                        <label for="interdicao-inicio">Início</label>
+                        <input type="datetime-local" id="interdicao-inicio">
+                    </div>
+
+                    <div class="campo">
+                        <label for="interdicao-fim">Término (opcional)</label>
+                        <input type="datetime-local" id="interdicao-fim">
+                    </div>
+
+                </div>
+
+                <p class="ocorrencias-ajuda">
+                    Sem término, o espaço fica interditado até um administrador
+                    liberar. Reservas já registradas não são canceladas.
+                </p>
+
+                <p id="mensagem-interdicao" class="mensagem-erro" role="alert"></p>
+
+            </div>
+
+            <footer class="dialogo-rodape">
+                <button type="button" id="btn-voltar-interdicao" class="btn-secundario">
+                    Voltar
+                </button>
+                <button type="submit" id="btn-salvar-interdicao" class="btn-primario">
+                    Interditar
                 </button>
             </footer>
 

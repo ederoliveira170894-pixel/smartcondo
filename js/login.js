@@ -56,10 +56,12 @@ formulario.addEventListener("submit", async (evento) => {
     }
 });
 
-document.getElementById("recuperar-senha")
+const botaoRecuperar = document.getElementById("recuperar-senha");
+
+botaoRecuperar
     .addEventListener("click", async () => {
 
-        const email = document.getElementById("email").value.trim();
+        const email = document.getElementById("email").value.trim().toLowerCase();
 
         if (!email) {
             mostrarMensagem("Informe seu e-mail.", "erro");
@@ -71,6 +73,8 @@ document.getElementById("recuperar-senha")
             window.location.href
         ).href;
 
+        botaoRecuperar.disabled = true;
+
         try {
 
             const { error } = await supabase.auth.resetPasswordForEmail(
@@ -79,8 +83,16 @@ document.getElementById("recuperar-senha")
             );
 
             if (error) {
+
+                console.error("Erro na recuperação:", error.code, error.message);
+
                 mostrarMensagem(
-                    "Não foi possível enviar a solicitação.",
+                    error.status === 429
+                        ? "Muitas solicitações. Aguarde alguns minutos e tente de novo."
+                        : error.code === "validation_failed" ||
+                          error.code === "email_address_invalid"
+                            ? "Confira o e-mail informado."
+                            : "Não foi possível enviar a solicitação.",
                     "erro"
                 );
                 return;
@@ -93,5 +105,8 @@ document.getElementById("recuperar-senha")
 
         } catch {
             mostrarMensagem("Erro de conexão. Tente novamente.", "erro");
+
+        } finally {
+            botaoRecuperar.disabled = false;
         }
     });

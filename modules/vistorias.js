@@ -2361,7 +2361,8 @@ export async function iniciarVistorias(vinculo) {
             .from("locacoes")
             .select("id")
             .eq("condominio_id", condominioId)
-            .eq("status", "em_utilizacao");
+            .eq("status", "em_utilizacao")
+            .gt("reserva_fim", new Date().toISOString());   // depois: aguardando devolução
 
         if (error || !moduloAtivo()) return;   // 09 ainda não rodado
 
